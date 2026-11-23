@@ -1,8 +1,11 @@
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
 
 /**
- * Configuração TypeORM — apenas PostgreSQL (Railway / DATABASE_URL).
- * TYPEORM_SYNC=true cria/atualiza tabelas (1ª subida ou dev).
+ * Configuração TypeORM — PostgreSQL via DATABASE_URL (Railway).
+ *
+ * TYPEORM_SYNC:
+ * - omitido ou true/1 → synchronize ligado (cria tabelas na 1ª subida)
+ * - false/0 → synchronize desligado (produção estável)
  */
 export function buildTypeOrmOptions(): TypeOrmModuleOptions {
   const url = process.env.DATABASE_URL;
@@ -12,8 +15,8 @@ export function buildTypeOrmOptions(): TypeOrmModuleOptions {
     );
   }
 
-  const synchronize =
-    process.env.TYPEORM_SYNC === 'true' || process.env.TYPEORM_SYNC === '1';
+  const syncFlag = (process.env.TYPEORM_SYNC ?? 'true').toLowerCase();
+  const synchronize = syncFlag !== 'false' && syncFlag !== '0';
 
   return {
     type: 'postgres',

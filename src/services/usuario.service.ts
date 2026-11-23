@@ -27,22 +27,31 @@ export class UsuarioService implements OnModuleInit {
   constructor(private readonly usuarioRepository: UsuarioRepository) {}
 
   /**
-   * Seed do Administrador inicial para permitir o primeiro login (CU02)
-   * enquanto a persistência permanece em memória.
+   * Seed do Administrador inicial para permitir o primeiro login (CU02).
    */
   async onModuleInit(): Promise<void> {
-    const existentes = await this.usuarioRepository.findAll();
-    if (existentes.length > 0) {
-      return;
-    }
+    try {
+      const existentes = await this.usuarioRepository.findAll();
+      if (existentes.length > 0) {
+        return;
+      }
 
-    await this.criar({
-      nome: 'admin',
-      email: 'admin@forros.com',
-      senha: '123456',
-      funcao: FuncaoUsuario.ADMINISTRADOR,
-    });
-    this.logger.log('Administrador inicial criado: admin@forros.com / 123456');
+      await this.criar({
+        nome: 'admin',
+        email: 'admin@forros.com',
+        senha: '123456',
+        funcao: FuncaoUsuario.ADMINISTRADOR,
+      });
+      this.logger.log(
+        'Administrador inicial criado: admin@forros.com / 123456',
+      );
+    } catch (erro) {
+      this.logger.error(
+        'Falha ao inicializar usuário admin. Confira DATABASE_URL e se as tabelas foram criadas (TYPEORM_SYNC).',
+        erro instanceof Error ? erro.stack : undefined,
+      );
+      throw erro;
+    }
   }
 
   async criar(dto: CreateUsuarioDto): Promise<UsuarioResponseDto> {
