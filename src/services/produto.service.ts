@@ -1,0 +1,427 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import { CreateProdutoDto } from '../models/produto/create-produto.dto';
+import { ProdutoFiltroDto } from '../models/produto/produto-filtro.dto';
+import {
+  ProdutoAuditLogResponseDto,
+  ProdutoResponseDto,
+} from '../models/produto/produto-response.dto';
+import {
+  Produto,
+  ProdutoAuditLog,
+  SituacaoProduto,
+} from '../models/produto/produto.model';
+import { UpdateProdutoDto } from '../models/produto/update-produto.dto';
+import { EstoqueRepository } from '../repositories/estoque.repository';
+import { OrcamentoRepository } from '../repositories/orcamento.repository';
+import { ProdutoRepository } from '../repositories/produto.repository';
+
+/**
+ * Camada de negócio do Caso de Uso 03 – Manter Produto.
+ * Gerencia o catálogo único de produtos e materiais que serve de base para Estoque (CU04),
+ * Cálculo de Materiais (CU05) e Emissão de Orçamentos (CU06).
+ */
+@Injectable()
+export class ProdutoService {
+  constructor(
+    private readonly produtoRepository: ProdutoRepository,
+    private readonly estoqueRepository: EstoqueRepository,
+    @Optional() private readonly orcamentoRepository?: OrcamentoRepository,
+  ) {}
+
+  async criar(
+    dto: CreateProdutoDto,
+    usuario: UsuarioAutenticado,
+  ): Promise<ProdutoResponseDto> {
+    this.validarValoresNumericos(dto.valorUnitario, dto.coeficienteConsumo);
+
+    const codigoNormalizado = dto.codigo.trim();
+    const nomeNormalizado = dto.nome.trim();
+
+    if (!codigoNormalizado) {
+      throw new BadRequestException({
+        campo: 'codigo',
+        motivo: 'Código do produto é obrigatório',
+      });
+    }
+
+    if (!nomeNormalizado) {
+      throw new BadRequestException({
+        campo: 'nome',
+        motivo: 'Nome do produto é obrigatório',
+      });
+    }
+
+    // RN01 / UC02 FA3: Não pode haver dois produtos com o mesmo código
+    await this.garantirCodigoUnico(codigoNormalizado);
+
+    // RN01 / UC02 FA4: Se o nome informado já existir, alertar o usuário e exigir confirmação antes de salvar
+    await this.verificarAlertaNomeDuplicado(
+      nomeNormalizado,
+      dto.confirmarNomeDuplicado,
+    );
+
+    const agora = new Date();
+    const produtoId = randomUUID();
+
+    const logInclusao = new ProdutoAuditLog({
+      dataHora: agora,
+      usuarioId: usuario.id,
+      usuarioNome: usuario.nome,
+      acao: 'INCLUSAO',
+      produtoId,
+      produtoCodigo: codigoNormalizado,
+      detalhes: `Produto '${nomeNormalizado}' (${codigoNormalizado}) cadastrado com valor unitário R$ ${dto.valorUnitario.toFixed(2)}`,
+    });
+
+    // UC02 R7: Todo produto novo é criado com situação Ativo
+    const produto = new Produto({
+      id: produtoId,
+      codigo: codigoNormalizado,
+      nome: nomeNormalizado,
+      categoria: dto.categoria.trim(),
+      unidadeMedida: dto.unidadeMedida.trim(),
+      valorUnitario: dto.valorUnitario,
+      coeficienteConsumo:
+        dto.coeficienteConsumo !== undefined ? dto.coeficienteConsumo : null,
+      descricao: dto.descricao?.trim() ?? '',
+      situacao: SituacaoProduto.ATIVO,
+      historico: [logInclusao],
+      criadoEm: agora,
+      atualizadoEm: agora,
+    });
+
+    const salvo = await this.produtoRepository.create(produto);
+
+    // UC02 R7: Criar o registro de estoque correspondente com saldo zero
+    await this.estoqueRepository.inicializarSaldo(salvo.id, agora);
+
+    // UC02 R8 / RN06: Registrar a ação em log
+    await this.produtoRepository.registrarLog(logInclusao);
+
+    return ProdutoResponseDto.fromModel(salvo, 0);
+  }
+
+  async listar(filtros?: ProdutoFiltroDto): Promise<{
+    total: number;
+    mensagem?: string;
+    produtos: ProdutoResponseDto[];
+  }> {
+    const todos = await this.produtoRepository.findAll();
+    if (todos.length === 0) {
+      // UC01 FA1: Não há produtos cadastrados
+      return {
+        total: 0,
+        mensagem: 'Nenhum produto cadastrado',
+        produtos: [],
+      };
+    }
+
+    const filtrados = await this.produtoRepository.search(filtros);
+    if (filtrados.length === 0) {
+      // UC01 FA2: Nenhum produto atende à busca/filtros
+      return {
+        total: 0,
+        mensagem: 'Nenhum produto encontrado',
+        produtos: [],
+      };
+    }
+
+    const produtosComSaldo = await Promise.all(
+      filtrados.map(async (produto) => {
+        const saldo = await this.estoqueRepository.obterSaldoPorProdutoId(
+          produto.id,
+        );
+        return ProdutoResponseDto.fromModel(
+          produto,
+          saldo?.quantidadeAtual ?? 0,
+        );
+      }),
+    );
+
+    return {
+      total: produtosComSaldo.length,
+      produtos: produtosComSaldo,
+    };
+  }
+
+  /**
+   * RN04: Lista apenas os produtos ativos para seleção em novos cálculos de materiais (CU05),
+   * orçamentos (CU06) e entradas de estoque (CU04).
+   */
+  async listarAtivos(): Promise<ProdutoResponseDto[]> {
+    const todos = await this.produtoRepository.findAll();
+    const ativos = todos.filter((p) => p.situacao === SituacaoProduto.ATIVO);
+
+    return Promise.all(
+      ativos.map(async (produto) => {
+        const saldo = await this.estoqueRepository.obterSaldoPorProdutoId(
+          produto.id,
+        );
+        return ProdutoResponseDto.fromModel(
+          produto,
+          saldo?.quantidadeAtual ?? 0,
+        );
+      }),
+    );
+  }
+
+  async buscarPorId(id: string): Promise<ProdutoResponseDto> {
+    const produto = await this.buscarModeloPorId(id);
+    const saldo = await this.estoqueRepository.obterSaldoPorProdutoId(
+      produto.id,
+    );
+    return ProdutoResponseDto.fromModel(produto, saldo?.quantidadeAtual ?? 0);
+  }
+
+  async buscarModeloPorId(id: string): Promise<Produto> {
+    const produto = await this.produtoRepository.findById(id);
+    if (!produto) {
+      throw new NotFoundException(`Produto '${id}' não encontrado`);
+    }
+    return produto;
+  }
+
+  async atualizar(
+    id: string,
+    dto: UpdateProdutoDto,
+    usuario: UsuarioAutenticado,
+  ): Promise<ProdutoResponseDto> {
+    const produto = await this.buscarModeloPorId(id);
+
+    this.validarValoresNumericos(dto.valorUnitario, dto.coeficienteConsumo);
+
+    if (dto.codigo !== undefined) {
+      const novoCodigo = dto.codigo.trim();
+      if (!novoCodigo) {
+        throw new BadRequestException({
+          campo: 'codigo',
+          motivo: 'Código do produto não pode ser vazio',
+        });
+      }
+      await this.garantirCodigoUnico(novoCodigo, produto.id);
+      produto.codigo = novoCodigo;
+    }
+
+    if (dto.nome !== undefined) {
+      const novoNome = dto.nome.trim();
+      if (!novoNome) {
+        throw new BadRequestException({
+          campo: 'nome',
+          motivo: 'Nome do produto não pode ser vazio',
+        });
+      }
+      await this.verificarAlertaNomeDuplicado(
+        novoNome,
+        dto.confirmarNomeDuplicado,
+        produto.id,
+      );
+      produto.nome = novoNome;
+    }
+
+    if (dto.categoria !== undefined) {
+      const novaCategoria = dto.categoria.trim();
+      if (!novaCategoria) {
+        throw new BadRequestException({
+          campo: 'categoria',
+          motivo: 'Categoria do produto não pode ser vazia',
+        });
+      }
+      produto.categoria = novaCategoria;
+    }
+
+    if (dto.unidadeMedida !== undefined) {
+      const novaUnidade = dto.unidadeMedida.trim();
+      if (!novaUnidade) {
+        throw new BadRequestException({
+          campo: 'unidadeMedida',
+          motivo: 'Unidade de medida não pode ser vazia',
+        });
+      }
+      produto.unidadeMedida = novaUnidade;
+    }
+
+    // RN05: A alteração do valor unitário vale apenas para usos futuros
+    if (dto.valorUnitario !== undefined) {
+      produto.valorUnitario = dto.valorUnitario;
+    }
+
+    if (dto.coeficienteConsumo !== undefined) {
+      produto.coeficienteConsumo = dto.coeficienteConsumo;
+    }
+
+    if (dto.descricao !== undefined) {
+      produto.descricao = dto.descricao.trim();
+    }
+
+    let acaoLog: 'ALTERACAO' | 'INATIVACAO' | 'REATIVACAO' = 'ALTERACAO';
+    let detalhesLog = `Dados do produto '${produto.nome}' (${produto.codigo}) atualizados`;
+
+    // UC04: Inativar e reativar produto
+    if (dto.situacao !== undefined && dto.situacao !== produto.situacao) {
+      produto.situacao = dto.situacao;
+      if (dto.situacao === SituacaoProduto.INATIVO) {
+        acaoLog = 'INATIVACAO';
+        detalhesLog = `Produto '${produto.nome}' (${produto.codigo}) inativado`;
+      } else {
+        acaoLog = 'REATIVACAO';
+        detalhesLog = `Produto '${produto.nome}' (${produto.codigo}) reativado`;
+      }
+    }
+
+    const agora = new Date();
+    produto.atualizadoEm = agora;
+
+    const log = new ProdutoAuditLog({
+      dataHora: agora,
+      usuarioId: usuario.id,
+      usuarioNome: usuario.nome,
+      acao: acaoLog,
+      produtoId: produto.id,
+      produtoCodigo: produto.codigo,
+      detalhes: detalhesLog,
+    });
+
+    produto.historico.push(log);
+    const atualizado = await this.produtoRepository.update(produto);
+    await this.produtoRepository.registrarLog(log);
+
+    const saldo = await this.estoqueRepository.obterSaldoPorProdutoId(
+      atualizado.id,
+    );
+
+    return ProdutoResponseDto.fromModel(
+      atualizado,
+      saldo?.quantidadeAtual ?? 0,
+    );
+  }
+
+  async excluir(id: string, usuario: UsuarioAutenticado): Promise<void> {
+    const produto = await this.buscarModeloPorId(id);
+
+    // RN03 / UC05 R4: Um produto só pode ser excluído se não possuir movimentações de estoque
+    const possuiMovimentacoes =
+      await this.estoqueRepository.possuiMovimentacoes(produto.id);
+    if (possuiMovimentacoes) {
+      throw new BadRequestException({
+        motivo:
+          'Este produto não pode ser excluído pois já possui movimentações de estoque registradas. Para retirá-lo de novas seleções sem perder o histórico, inative o produto.',
+        orientacao: 'Inativar produto (UC04)',
+      });
+    }
+
+    // RN03 / UC05 R4: Nem estiver vinculado a algum orçamento
+    const possuiVinculoOrcamento =
+      await this.possuiVinculoComOrcamento(produto);
+    if (possuiVinculoOrcamento) {
+      throw new BadRequestException({
+        motivo:
+          'Este produto não pode ser excluído pois está vinculado a orçamento(s). Para retirá-lo de novas seleções sem perder o histórico, inative o produto.',
+        orientacao: 'Inativar produto (UC04)',
+      });
+    }
+
+    // UC05 Pós-Condição: Remove o produto e o registro de estoque de saldo zero criado no cadastro
+    await this.estoqueRepository.removerSaldoProduto(produto.id);
+    await this.produtoRepository.delete(produto.id);
+
+    // UC05 R5 / RN06: Toda exclusão deve ser registrada em log
+    const logExclusao = new ProdutoAuditLog({
+      dataHora: new Date(),
+      usuarioId: usuario.id,
+      usuarioNome: usuario.nome,
+      acao: 'EXCLUSAO',
+      produtoId: produto.id,
+      produtoCodigo: produto.codigo,
+      detalhes: `Produto '${produto.nome}' (${produto.codigo}) excluído do catálogo`,
+    });
+    await this.produtoRepository.registrarLog(logExclusao);
+  }
+
+  async listarLogs(): Promise<ProdutoAuditLogResponseDto[]> {
+    const logs = await this.produtoRepository.listarLogs();
+    return logs.map((log) => ProdutoAuditLogResponseDto.fromModel(log));
+  }
+
+  private validarValoresNumericos(
+    valorUnitario?: number,
+    coeficienteConsumo?: number | null,
+  ): void {
+    // RN02: O valor unitário deve ser maior que zero
+    if (valorUnitario !== undefined && valorUnitario <= 0) {
+      throw new BadRequestException({
+        campo: 'valorUnitario',
+        motivo: 'O valor unitário deve ser maior que zero',
+      });
+    }
+
+    // RN02: O coeficiente de consumo, quando informado, não pode ser negativo
+    if (
+      coeficienteConsumo !== undefined &&
+      coeficienteConsumo !== null &&
+      coeficienteConsumo < 0
+    ) {
+      throw new BadRequestException({
+        campo: 'coeficienteConsumo',
+        motivo: 'O coeficiente de consumo não pode ser negativo',
+      });
+    }
+  }
+
+  private async garantirCodigoUnico(
+    codigo: string,
+    ignorarId?: string,
+  ): Promise<void> {
+    const existente = await this.produtoRepository.findByCodigo(codigo);
+    if (existente && existente.id !== ignorarId) {
+      throw new ConflictException({
+        campo: 'codigo',
+        motivo: `O código '${codigo}' já está cadastrado em outro produto`,
+      });
+    }
+  }
+
+  private async verificarAlertaNomeDuplicado(
+    nome: string,
+    confirmarNomeDuplicado?: boolean,
+    ignorarId?: string,
+  ): Promise<void> {
+    const existente = await this.produtoRepository.findByNome(nome);
+    if (existente && existente.id !== ignorarId && !confirmarNomeDuplicado) {
+      throw new ConflictException({
+        campo: 'nome',
+        motivo: `Já existe um produto cadastrado com o nome '${nome}'. Confirme a operação para salvar mesmo assim.`,
+        requerConfirmacao: true,
+      });
+    }
+  }
+
+  private async possuiVinculoComOrcamento(produto: Produto): Promise<boolean> {
+    if (!this.orcamentoRepository) {
+      return false;
+    }
+
+    const orcamentos = await this.orcamentoRepository.findAll();
+    const nomeNormalizado = produto.nome.trim().toLowerCase();
+    const codigoNormalizado = produto.codigo.trim().toLowerCase();
+
+    return orcamentos.some((orcamento) =>
+      orcamento.itens.some((item) => {
+        const desc = item.descricao.trim().toLowerCase();
+        return (
+          desc === nomeNormalizado ||
+          desc === codigoNormalizado ||
+          desc.includes(nomeNormalizado) ||
+          desc.includes(codigoNormalizado)
+        );
+      }),
+    );
+  }
+}
