@@ -1,0 +1,392 @@
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import {
+  MotivoEntradaEstoque,
+} from '../models/estoque/estoque.model';
+import {
+  ClienteOrcamento,
+  ItemOrcamentoCalculado,
+  Orcamento,
+  SituacaoOrcamento,
+} from '../models/orcamento/orcamento.model';
+import { CreateProdutoDto } from '../models/produto/create-produto.dto';
+import { SituacaoProduto } from '../models/produto/produto.model';
+import { EstoqueRepository } from '../repositories/estoque.repository';
+import { OrcamentoRepository } from '../repositories/orcamento.repository';
+import { ProdutoRepository } from '../repositories/produto.repository';
+import { EstoqueService } from './estoque.service';
+import { ProdutoService } from './produto.service';
+
+describe('ProdutoService (CU03 – Manter Produto)', () => {
+  let produtoService: ProdutoService;
+  let estoqueService: EstoqueService;
+  let estoqueRepository: EstoqueRepository;
+  let orcamentoRepository: OrcamentoRepository;
+
+  const usuarioMock: UsuarioAutenticado = {
+    id: 'user-admin-1',
+    nome: 'Administrador Teste',
+    email: 'admin@forros.com',
+    funcao: 'Administrador',
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ProdutoService,
+        EstoqueService,
+        ProdutoRepository,
+        EstoqueRepository,
+        OrcamentoRepository,
+      ],
+    }).compile();
+
+    produtoService = module.get<ProdutoService>(ProdutoService);
+    estoqueService = module.get<EstoqueService>(EstoqueService);
+    estoqueRepository = module.get<EstoqueRepository>(EstoqueRepository);
+    orcamentoRepository = module.get<OrcamentoRepository>(OrcamentoRepository);
+  });
+
+  it('deve ser instanciado corretamente', () => {
+    expect(produtoService).toBeDefined();
+  });
+
+  describe('criar (UC02)', () => {
+    it('deve cadastrar novo produto com situação Ativo, criar estoque com saldo zero e registrar log', async () => {
+      const dto: CreateProdutoDto = {
+        codigo: 'PVC-200-6M',
+        nome: 'Régua de PVC Branco 20cm x 6m',
+        categoria: 'Forro de PVC',
+        unidadeMedida: 'barra',
+        valorUnitario: 35.0,
+        coeficienteConsumo: 0.85,
+        descricao: 'Régua de PVC branco liso 8mm',
+      };
+
+      const criado = await produtoService.criar(dto, usuarioMock);
+
+      expect(criado).toBeDefined();
+      expect(criado.id).toBeDefined();
+      expect(criado.codigo).toBe('PVC-200-6M');
+      expect(criado.nome).toBe('Régua de PVC Branco 20cm x 6m');
+      expect(criado.situacao).toBe(SituacaoProduto.ATIVO);
+      expect(criado.saldoEstoque).toBe(0);
+      expect(criado.historico).toHaveLength(1);
+      expect(criado.historico[0].acao).toBe('INCLUSAO');
+
+      const saldo = await estoqueRepository.obterSaldoPorProdutoId(criado.id);
+      expect(saldo).toBeDefined();
+      expect(saldo?.quantidadeAtual).toBe(0);
+    });
+
+    it('deve rejeitar cadastro quando o código já estiver cadastrado (RN01 / UC02 FA3)', async () => {
+      const dto: CreateProdutoDto = {
+        codigo: 'DRY-120-180',
+        nome: 'Placa Drywall Standard',
+        categoria: 'Placas de Drywall',
+        unidadeMedida: 'placa',
+        valorUnitario: 65.0,
+      };
+
+      await produtoService.criar(dto, usuarioMock);
+
+      await expect(
+        produtoService.criar(
+          {
+            ...dto,
+            codigo: 'dry-120-180', // case-insensitive
+            nome: 'Outra Placa Drywall',
+          },
+          usuarioMock,
+        ),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('deve alertar quando o nome já existir e permitir salvar após confirmação explícita (RN01 / UC02 FA4)', async () => {
+      const dtoBase: CreateProdutoDto = {
+        codigo: 'PAR-GN-25',
+        nome: 'Parafuso Drywall GN 25',
+        categoria: 'Parafusos e Fixadores',
+        unidadeMedida: 'caixa',
+        valorUnitario: 42.0,
+      };
+
+      await produtoService.criar(dtoBase, usuarioMock);
+
+      // Sem confirmação: deve lançar ConflictException solicitando confirmação
+      await expect(
+        produtoService.criar(
+          {
+            ...dtoBase,
+            codigo: 'PAR-GN-25-B',
+          },
+          usuarioMock,
+        ),
+      ).rejects.toThrow(ConflictException);
+
+      // Com confirmação explícita: deve permitir o cadastro
+      const confirmado = await produtoService.criar(
+        {
+          ...dtoBase,
+          codigo: 'PAR-GN-25-B',
+          confirmarNomeDuplicado: true,
+        },
+        usuarioMock,
+      );
+
+      expect(confirmado.codigo).toBe('PAR-GN-25-B');
+      expect(confirmado.nome).toBe('Parafuso Drywall GN 25');
+    });
+
+    it('deve rejeitar valor unitário menor ou igual a zero ou coeficiente negativo (RN02 / UC02 FA2)', async () => {
+      await expect(
+        produtoService.criar(
+          {
+            codigo: 'INV-01',
+            nome: 'Produto Valor Zero',
+            categoria: 'Acessórios',
+            unidadeMedida: 'unidade',
+            valorUnitario: 0,
+          },
+          usuarioMock,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        produtoService.criar(
+          {
+            codigo: 'INV-02',
+            nome: 'Produto Coeficiente Negativo',
+            categoria: 'Acessórios',
+            unidadeMedida: 'unidade',
+            valorUnitario: 10,
+            coeficienteConsumo: -0.5,
+          },
+          usuarioMock,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('listar e consultar (UC01)', () => {
+    it('deve retornar mensagem "Nenhum produto cadastrado" quando catálogo estiver vazio (UC01 FA1)', async () => {
+      const resultado = await produtoService.listar();
+      expect(resultado.total).toBe(0);
+      expect(resultado.produtos).toHaveLength(0);
+      expect(resultado.mensagem).toBe('Nenhum produto cadastrado');
+    });
+
+    it('deve filtrar produtos por busca (nome ou código), categoria e situação (UC01 R2 / FA2)', async () => {
+      const p1 = await produtoService.criar(
+        {
+          codigo: 'PVC-001',
+          nome: 'Régua PVC Branco',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 35,
+        },
+        usuarioMock,
+      );
+
+      const p2 = await produtoService.criar(
+        {
+          codigo: 'PER-002',
+          nome: 'Perfil Cantoneira 6m',
+          categoria: 'Perfis e Acabamentos',
+          unidadeMedida: 'barra',
+          valorUnitario: 25,
+        },
+        usuarioMock,
+      );
+
+      await produtoService.atualizar(
+        p2.id,
+        { situacao: SituacaoProduto.INATIVO },
+        usuarioMock,
+      );
+
+      const buscaCodigo = await produtoService.listar({ busca: 'PVC-001' });
+      expect(buscaCodigo.total).toBe(1);
+      expect(buscaCodigo.produtos[0].id).toBe(p1.id);
+
+      const filtroInativos = await produtoService.listar({
+        situacao: SituacaoProduto.INATIVO,
+      });
+      expect(filtroInativos.total).toBe(1);
+      expect(filtroInativos.produtos[0].id).toBe(p2.id);
+
+      const buscaSemResultado = await produtoService.listar({
+        busca: 'INEXISTENTE-999',
+      });
+      expect(buscaSemResultado.total).toBe(0);
+      expect(buscaSemResultado.mensagem).toBe('Nenhum produto encontrado');
+    });
+  });
+
+  describe('atualizar, inativar e reativar (UC03 e UC04)', () => {
+    it('deve atualizar dados cadastrais, ocultar produto inativo das novas seleções e permitir reativação (RN04)', async () => {
+      const criado = await produtoService.criar(
+        {
+          codigo: 'EME-H-6M',
+          nome: 'Emenda H de PVC 6m',
+          categoria: 'Perfis e Acabamentos',
+          unidadeMedida: 'barra',
+          valorUnitario: 30,
+        },
+        usuarioMock,
+      );
+
+      const inativado = await produtoService.atualizar(
+        criado.id,
+        {
+          valorUnitario: 32.5,
+          situacao: SituacaoProduto.INATIVO,
+        },
+        usuarioMock,
+      );
+
+      expect(inativado.valorUnitario).toBe(32.5);
+      expect(inativado.situacao).toBe(SituacaoProduto.INATIVO);
+      expect(
+        inativado.historico.some((h) => h.acao === 'INATIVACAO'),
+      ).toBe(true);
+
+      // RN04: Não deve aparecer em listarAtivos()
+      const ativosAposInativar = await produtoService.listarAtivos();
+      expect(ativosAposInativar.some((p) => p.id === criado.id)).toBe(false);
+
+      // R5: Deve permanecer disponível para consulta de detalhes
+      const consultaDetalhe = await produtoService.buscarPorId(criado.id);
+      expect(consultaDetalhe.situacao).toBe(SituacaoProduto.INATIVO);
+
+      // UC04 FA2: Reativar produto
+      const reativado = await produtoService.atualizar(
+        criado.id,
+        { situacao: SituacaoProduto.ATIVO },
+        usuarioMock,
+      );
+      expect(reativado.situacao).toBe(SituacaoProduto.ATIVO);
+      expect(
+        reativado.historico.some((h) => h.acao === 'REATIVACAO'),
+      ).toBe(true);
+
+      const ativosAposReativar = await produtoService.listarAtivos();
+      expect(ativosAposReativar.some((p) => p.id === criado.id)).toBe(true);
+    });
+  });
+
+  describe('excluir (UC05 / RN03)', () => {
+    it('deve excluir produto sem movimentações e sem vínculo com orçamento, removendo estoque zero e registrando log', async () => {
+      const criado = await produtoService.criar(
+        {
+          codigo: 'TMP-001',
+          nome: 'Produto Temporário',
+          categoria: 'Acessórios',
+          unidadeMedida: 'unidade',
+          valorUnitario: 15,
+        },
+        usuarioMock,
+      );
+
+      await produtoService.excluir(criado.id, usuarioMock);
+
+      await expect(produtoService.buscarPorId(criado.id)).rejects.toThrow(
+        NotFoundException,
+      );
+
+      const saldoRemovido = await estoqueRepository.obterSaldoPorProdutoId(
+        criado.id,
+      );
+      expect(saldoRemovido).toBeUndefined();
+
+      const logs = await produtoService.listarLogs();
+      expect(
+        logs.some(
+          (l) => l.produtoCodigo === 'TMP-001' && l.acao === 'EXCLUSAO',
+        ),
+      ).toBe(true);
+    });
+
+    it('deve impedir exclusão de produto que possui movimentações de estoque e orientar inativação (RN03 / UC05 FE1)', async () => {
+      const criado = await produtoService.criar(
+        {
+          codigo: 'MOV-001',
+          nome: 'Produto Com Movimentação',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 35,
+        },
+        usuarioMock,
+      );
+
+      await estoqueService.registrarEntrada(
+        {
+          produtoId: criado.id,
+          quantidade: 10,
+          motivo: MotivoEntradaEstoque.COMPRA,
+        },
+        usuarioMock,
+      );
+
+      await expect(
+        produtoService.excluir(criado.id, usuarioMock),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('deve impedir exclusão de produto vinculado a um orçamento e orientar inativação (RN03 / UC05 FE1)', async () => {
+      const criado = await produtoService.criar(
+        {
+          codigo: 'ORC-ITEM-01',
+          nome: 'Régua de PVC Branco 20cm x 6m (sob medida)',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 35,
+        },
+        usuarioMock,
+      );
+
+      const agora = new Date();
+      await orcamentoRepository.create(
+        new Orcamento({
+          id: 'orc-1',
+          numero: 1001,
+          calculoMateriaisId: 'calc-pvc-001',
+          cliente: new ClienteOrcamento({
+            nome: 'Cliente Teste',
+            telefone: '11999999999',
+            enderecoObra: 'Rua A, 10',
+          }),
+          tipoServico: 'Forro de PVC',
+          descricaoObra: 'Sala',
+          itens: [
+            new ItemOrcamentoCalculado({
+              descricao: 'Régua de PVC Branco 20cm x 6m (sob medida)',
+              quantidade: 10,
+              unidade: 'barra',
+              valorUnitarioEstimado: 35,
+              valorTotal: 350,
+            }),
+          ],
+          valorMateriais: 350,
+          valorMaoDeObra: 200,
+          valorTotal: 550,
+          dataValidade: agora,
+          situacao: SituacaoOrcamento.EMITIDO,
+          criadoPorId: usuarioMock.id,
+          criadoPorNome: usuarioMock.nome,
+          criadoEm: agora,
+          atualizadoEm: agora,
+        }),
+      );
+
+      await expect(
+        produtoService.excluir(criado.id, usuarioMock),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+});
