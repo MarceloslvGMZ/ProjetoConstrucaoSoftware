@@ -46,9 +46,9 @@ export class ProdutoEntity {
   @Column({ type: 'varchar', length: 20 })
   situacao!: string;
 
-  @Column({ name: 'criado_em', type: 'timestamptz' })
+  @Column({ name: 'criado_em', type: 'timestamp' })
   criadoEm!: Date;
 
-  @Column({ name: 'atualizado_em', type: 'timestamptz' })
+  @Column({ name: 'atualizado_em', type: 'timestamp' })
   atualizadoEm!: Date;
 }

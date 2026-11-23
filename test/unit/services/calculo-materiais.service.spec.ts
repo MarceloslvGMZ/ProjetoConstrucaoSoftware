@@ -12,7 +12,12 @@ import {
 import { HeuristicoIaMedidasProvider } from '../../../src/services/ia/heuristico-ia-medidas.provider';
 import { OpenRouterIaMedidasProvider } from '../../../src/services/ia/openrouter-ia-medidas.provider';
 import { IaMedidasService } from '../../../src/services/ia-medidas.service';
-import { typeOrmTestImports } from '../../helpers/typeorm-test.providers';
+import {
+  FakeCalculoMateriaisRepository,
+  FakeEstoqueRepository,
+  FakeOrcamentoRepository,
+  FakeProdutoRepository,
+} from '../../helpers/fake-repositories';
 
 describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
   let service: CalculoMateriaisService;
@@ -29,19 +34,18 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
     delete process.env.OPENROUTER_API_KEY;
 
     const module: TestingModule = await Test.createTestingModule({
-      imports: [...typeOrmTestImports],
       providers: [
         CalculoMateriaisService,
-        CalculoMateriaisRepository,
-        ProdutoRepository,
-        EstoqueRepository,
+        {
+          provide: CalculoMateriaisRepository,
+          useClass: FakeCalculoMateriaisRepository,
+        },
+        { provide: ProdutoRepository, useClass: FakeProdutoRepository },
+        { provide: EstoqueRepository, useClass: FakeEstoqueRepository },
+        { provide: OrcamentoRepository, useClass: FakeOrcamentoRepository },
         IaMedidasService,
         HeuristicoIaMedidasProvider,
         OpenRouterIaMedidasProvider,
-        {
-          provide: OrcamentoRepository,
-          useValue: { findAll: jest.fn(async () => []) },
-        },
       ],
     }).compile();
 

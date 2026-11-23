@@ -37,10 +37,10 @@ export class AgendamentoEntity {
   @Column({ name: 'valor_acordado', type: 'decimal', precision: 12, scale: 2 })
   valorAcordado!: string;
 
-  @Column({ name: 'data_inicio', type: 'timestamptz' })
+  @Column({ name: 'data_inicio', type: 'timestamp' })
   dataInicio!: Date;
 
-  @Column({ name: 'data_fim_previsao', type: 'timestamptz', nullable: true })
+  @Column({ name: 'data_fim_previsao', type: 'timestamp', nullable: true })
   dataFimPrevisao!: Date | null;
 
   @Column({ type: 'varchar', length: 30 })
@@ -60,9 +60,9 @@ export class AgendamentoEntity {
   @Column({ name: 'criado_por_nome', type: 'varchar', length: 120 })
   criadoPorNome!: string;
 
-  @Column({ name: 'criado_em', type: 'timestamptz' })
+  @Column({ name: 'criado_em', type: 'timestamp' })
   criadoEm!: Date;
 
-  @Column({ name: 'atualizado_em', type: 'timestamptz' })
+  @Column({ name: 'atualizado_em', type: 'timestamp' })
   atualizadoEm!: Date;
 }

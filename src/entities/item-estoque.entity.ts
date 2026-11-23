@@ -14,6 +14,6 @@ export class ItemEstoqueEntity {
   })
   quantidadeAtual!: string;
 
-  @Column({ name: 'atualizado_em', type: 'timestamptz' })
+  @Column({ name: 'atualizado_em', type: 'timestamp' })
   atualizadoEm!: Date;
 }

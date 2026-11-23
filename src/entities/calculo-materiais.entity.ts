@@ -64,6 +64,6 @@ export class CalculoMateriaisEntity {
   @Column({ name: 'criado_por_nome', type: 'varchar', length: 120 })
   criadoPorNome!: string;
 
-  @Column({ name: 'data_calculo', type: 'timestamptz' })
+  @Column({ name: 'data_calculo', type: 'timestamp' })
   dataCalculo!: Date;
 }

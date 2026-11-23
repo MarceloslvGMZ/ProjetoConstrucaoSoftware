@@ -9,7 +9,7 @@ import {
   CalculoMateriaisStubService,
 } from '../../../src/services/contracts/calculo-materiais.contract';
 import { OrcamentoService } from '../../../src/services/orcamento.service';
-import { typeOrmTestImports } from '../../helpers/typeorm-test.providers';
+import { FakeOrcamentoRepository } from '../../helpers/fake-repositories';
 
 describe('OrcamentoService (CU06 – Emitir Orçamento)', () => {
   let service: OrcamentoService;
@@ -23,10 +23,9 @@ describe('OrcamentoService (CU06 – Emitir Orçamento)', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      imports: [...typeOrmTestImports],
       providers: [
         OrcamentoService,
-        OrcamentoRepository,
+        { provide: OrcamentoRepository, useClass: FakeOrcamentoRepository },
         {
           provide: CalculoMateriaisContract,
           useClass: CalculoMateriaisStubService,
