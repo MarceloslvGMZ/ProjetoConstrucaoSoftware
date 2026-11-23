@@ -1,62 +1,88 @@
-# ForrOS – Backend (NestJS)
+# Art Decor — monorepo
 
-API do sistema **ForrOS**, com desenvolvimento incremental dos casos de uso:
+Monorepo do sistema administrativo **Art Decor — Forro PVC e Drywall** (ForrOS), organizado com **pnpm** e **Turborepo**.
 
-- **CU01 – Manter Usuário**
-- **CU02 – Autenticar Usuário**
-- **CU03 – Manter Produto**
-- **CU04 – Manter Estoque**
-- **CU06 – Emitir Orçamento**
-- **CU07 – Manter Agenda**
-
-Arquitetura em camadas: Controller → Service → Repository → Model.
+| Pacote | Caminho | Descrição |
+|---|---|---|
+| `@art-decor/api` | `apps/api` | API NestJS (casos de uso CU01–CU07) |
+| `@art-decor/web` | `apps/web` | Frontend Angular (a partir da Fase 2) |
 
 ## Pré-requisitos
 
-- Node.js 18+ (recomendado LTS)
-- npm
+- Node.js 18+ (recomendado 22 LTS)
+- [pnpm](https://pnpm.io/) 10+
+- PostgreSQL acessível via `DATABASE_URL`
 
 ## Instalação
 
-Na pasta do projeto:
+Na raiz do repositório:
 
 ```bash
-npm install
+pnpm install
 ```
 
-## Subir a aplicação
-
-Modo desenvolvimento (hot reload):
+Copie o ambiente da API:
 
 ```bash
-npm run start:dev
+cp apps/api/.env.example apps/api/.env
 ```
 
-Outras opções:
+Ajuste `DATABASE_URL` (e, se quiser, `OPENROUTER_API_KEY` / `JWT_SECRET`) em `apps/api/.env`.
+
+## Desenvolvimento
+
+Sobe todos os apps com script `dev` (hoje só a API):
 
 ```bash
-npm run start        # uma vez
-npm run start:prod   # após npm run build
+pnpm dev
+```
+
+Só a API:
+
+```bash
+pnpm --filter @art-decor/api dev
 ```
 
 Com a API no ar:
 
 - Aplicação: http://localhost:3000
-- **Swagger (testar a API):** http://localhost:3000/api
+- Swagger: http://localhost:3000/api
 
-## Fluxo recomendado (Swagger)
+## Build, lint e testes
 
-1. Rode `npm run start:dev`
-2. Abra http://localhost:3000/api
-3. Faça login em `POST /auth/login` com o administrador seed
-4. Clique em **Authorize** e informe o `accessToken`
-5. Use as rotas de `/usuarios` (restritas a Administrador)
+```bash
+pnpm build
+pnpm lint
+pnpm test
+pnpm test:e2e
+```
 
-> **Importante:** as rotas de `/usuarios` exigem JWT de um **Administrador**.
+Somente a API:
+
+```bash
+pnpm --filter @art-decor/api test
+pnpm --filter @art-decor/api build
+```
+
+## API — visão geral
+
+Arquitetura em camadas: Controller → Service → Repository → Model.
+
+Casos de uso:
+
+- **CU01** – Manter Usuário
+- **CU02** – Autenticar Usuário
+- **CU03** – Manter Produto
+- **CU04** – Manter Estoque
+- **CU05** – Cálculo de Materiais
+- **CU06** – Emitir Orçamento
+- **CU07** – Manter Agenda
+
+Persistência: **PostgreSQL** via TypeORM (`DATABASE_URL`).
 
 ### Seed do administrador inicial
 
-Ao iniciar, se não houver usuários, a API cria automaticamente:
+Ao iniciar, se não houver usuários, a API cria:
 
 ```json
 {
@@ -69,8 +95,6 @@ Ao iniciar, se não houver usuários, a API cria automaticamente:
 
 ### Autenticar (CU02)
 
-Exemplo de login:
-
 ```json
 {
   "email": "admin@forros.com",
@@ -79,35 +103,33 @@ Exemplo de login:
 }
 ```
 
-### Regras de autenticação (CU02)
+No Swagger: `POST /auth/login` → **Authorize** com o `accessToken`.
 
-- Credenciais validadas no repositório; senha comparada com hash (nunca texto puro)
-- Mensagem genérica: `E-mail ou Senha inválidos` (usuário inexistente, senha errada ou Inativo)
-- Após **5** tentativas incorretas consecutivas → bloqueio temporário de **15 minutos**
-- Durante o bloqueio, nenhuma credencial é aceita
-- Login bem-sucedido zera o contador e libera o perfil (`funcao`) no token
+### Regras de autenticação
 
-Funções válidas: `Administrador`, `Vendas`, `Instalacao`  
-Situações válidas: `Ativo`, `Inativo`
+- Senha comparada com hash (nunca texto puro)
+- Mensagem genérica: `E-mail ou Senha inválidos`
+- Após **5** tentativas incorretas → bloqueio de **15 minutos**
+- Funções: `Administrador`, `Vendas`, `Instalacao`
+- Situações: `Ativo`, `Inativo`
 
-> Os dados ficam em memória: ao reiniciar o servidor, a lista zera (e o admin seed é recriado).
+### Assistente de medidas (CU05)
 
-## Testes automatizados
-
-```bash
-npm run test
-npm run test:watch
-npm run test:cov
-npm run test:e2e
-```
+Sem `OPENROUTER_API_KEY`, a API usa o interpretador heurístico local. Com a chave, usa OpenRouter (`OPENROUTER_MODEL`, `OPENROUTER_BASE_URL`, `OPENROUTER_TIMEOUT_MS`).
 
 ## Estrutura
 
 ```
-src/
-├── auth/            # JWT, guards e papéis (CU02)
-├── controllers/     # HTTP (usuarios, autenticacao)
-├── services/        # Regras de negócio
-├── repositories/    # Persistência
-└── models/          # Entidades + DTOs (usuario, auth)
+/
+├── apps/
+│   ├── api/          # NestJS
+│   └── web/          # Angular (Fase 2)
+├── docs/
+├── package.json      # workspace + turbo
+├── pnpm-workspace.yaml
+└── turbo.json
 ```
+
+## Plano de frontend
+
+Ver `docs/plano-implementacao-frontend.md`.
