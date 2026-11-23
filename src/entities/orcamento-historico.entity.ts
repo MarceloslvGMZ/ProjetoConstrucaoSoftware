@@ -8,7 +8,7 @@ export class OrcamentoHistoricoEntity {
   @Column({ name: 'orcamento_id', type: 'varchar', length: 36 })
   orcamentoId!: string;
 
-  @Column({ name: 'data_hora', type: 'datetime' })
+  @Column({ name: 'data_hora', type: 'timestamp' })
   dataHora!: Date;
 
   @Column({ name: 'usuario_id', type: 'varchar', length: 36 })

@@ -11,7 +11,10 @@ import {
 } from '../../../src/services/contracts/calculo-materiais.contract';
 import { AgendaService } from '../../../src/services/agenda.service';
 import { OrcamentoService } from '../../../src/services/orcamento.service';
-import { typeOrmTestImports } from '../../helpers/typeorm-test.providers';
+import {
+  FakeAgendamentoRepository,
+  FakeOrcamentoRepository,
+} from '../../helpers/fake-repositories';
 
 describe('AgendaService (CU07 – Manter Agenda)', () => {
   let agendaService: AgendaService;
@@ -26,12 +29,14 @@ describe('AgendaService (CU07 – Manter Agenda)', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      imports: [...typeOrmTestImports],
       providers: [
         AgendaService,
-        AgendamentoRepository,
+        {
+          provide: AgendamentoRepository,
+          useClass: FakeAgendamentoRepository,
+        },
         OrcamentoService,
-        OrcamentoRepository,
+        { provide: OrcamentoRepository, useClass: FakeOrcamentoRepository },
         {
           provide: CalculoMateriaisContract,
           useClass: CalculoMateriaisStubService,

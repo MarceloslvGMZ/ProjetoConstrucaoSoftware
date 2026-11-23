@@ -18,7 +18,11 @@ import { OrcamentoRepository } from '../../../src/repositories/orcamento.reposit
 import { ProdutoRepository } from '../../../src/repositories/produto.repository';
 import { EstoqueService } from '../../../src/services/estoque.service';
 import { ProdutoService } from '../../../src/services/produto.service';
-import { typeOrmTestImports } from '../../helpers/typeorm-test.providers';
+import {
+  FakeEstoqueRepository,
+  FakeOrcamentoRepository,
+  FakeProdutoRepository,
+} from '../../helpers/fake-repositories';
 
 describe('EstoqueService (CU04 – Manter Estoque)', () => {
   let estoqueService: EstoqueService;
@@ -33,18 +37,12 @@ describe('EstoqueService (CU04 – Manter Estoque)', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      imports: [...typeOrmTestImports],
       providers: [
         EstoqueService,
         ProdutoService,
-        EstoqueRepository,
-        ProdutoRepository,
-        {
-          provide: OrcamentoRepository,
-          useValue: {
-            findAll: jest.fn(async () => []),
-          },
-        },
+        { provide: EstoqueRepository, useClass: FakeEstoqueRepository },
+        { provide: ProdutoRepository, useClass: FakeProdutoRepository },
+        { provide: OrcamentoRepository, useClass: FakeOrcamentoRepository },
       ],
     }).compile();
 

@@ -19,7 +19,11 @@ import { OrcamentoRepository } from '../../../src/repositories/orcamento.reposit
 import { ProdutoRepository } from '../../../src/repositories/produto.repository';
 import { EstoqueService } from '../../../src/services/estoque.service';
 import { ProdutoService } from '../../../src/services/produto.service';
-import { typeOrmTestImports } from '../../helpers/typeorm-test.providers';
+import {
+  FakeEstoqueRepository,
+  FakeOrcamentoRepository,
+  FakeProdutoRepository,
+} from '../../helpers/fake-repositories';
 
 describe('ProdutoService (CU03 – Manter Produto)', () => {
   let produtoService: ProdutoService;
@@ -36,13 +40,12 @@ describe('ProdutoService (CU03 – Manter Produto)', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      imports: [...typeOrmTestImports],
       providers: [
         ProdutoService,
         EstoqueService,
-        ProdutoRepository,
-        EstoqueRepository,
-        OrcamentoRepository,
+        { provide: ProdutoRepository, useClass: FakeProdutoRepository },
+        { provide: EstoqueRepository, useClass: FakeEstoqueRepository },
+        { provide: OrcamentoRepository, useClass: FakeOrcamentoRepository },
       ],
     }).compile();
 
