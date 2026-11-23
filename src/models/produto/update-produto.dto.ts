@@ -9,7 +9,7 @@ import {
   IsString,
   Min,
 } from 'class-validator';
-import { SituacaoProduto } from './produto.model';
+import { PapelCalculoMaterial, SituacaoProduto } from './produto.model';
 
 /**
  * Payload para alteração cadastral ou inativação/reativação de produto (CU03 – UC03 / UC04).
@@ -71,6 +71,25 @@ export class UpdateProdutoDto {
   @Min(0, { message: 'O coeficiente de consumo não pode ser negativo' })
   @IsOptional()
   coeficienteConsumo?: number | null;
+
+  @ApiPropertyOptional({
+    enum: PapelCalculoMaterial,
+    example: PapelCalculoMaterial.REGUA,
+    description: 'Papel do produto nas fórmulas do CU05',
+  })
+  @IsEnum(PapelCalculoMaterial, {
+    message: 'Papel de cálculo inválido',
+  })
+  @IsOptional()
+  papelCalculo?: PapelCalculoMaterial | null;
+
+  @ApiPropertyOptional({
+    example: 'PVC Branco',
+    description: 'Tipo de acabamento associado ao produto',
+  })
+  @IsString()
+  @IsOptional()
+  tipoAcabamento?: string | null;
 
   @ApiPropertyOptional({
     example: 'Régua de PVC branco liso 200mm x 6000mm',

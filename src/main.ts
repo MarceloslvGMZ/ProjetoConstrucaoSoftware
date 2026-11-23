@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -16,14 +17,15 @@ async function bootstrap() {
   const swaggerConfig = new DocumentBuilder()
     .setTitle('ForrOS API')
     .setDescription(
-      'Documentação da API do sistema ForrOS. CU01 – Manter Usuário · CU02 – Autenticar Usuário · CU03 – Manter Produto · CU04 – Manter Estoque · CU06 – Emitir Orçamento · CU07 – Manter Agenda.',
+      'Documentação da API do sistema ForrOS. CU01 – Manter Usuário · CU02 – Autenticar Usuário · CU03 – Manter Produto · CU04 – Manter Estoque · CU05 – Cálculo de Materiais · CU06 – Emitir Orçamento · CU07 – Manter Agenda.',
     )
-    .setVersion('1.2')
+    .setVersion('1.3')
     .addBearerAuth()
     .addTag('autenticacao', 'CU02 – Autenticar Usuário')
     .addTag('usuarios', 'CU01 – Manter Usuário')
     .addTag('produtos', 'CU03 – Manter Produto')
     .addTag('estoque', 'CU04 – Manter Estoque')
+    .addTag('calculos-materiais', 'CU05 – Cálculo de Materiais')
     .addTag('orcamentos', 'CU06 – Emitir Orçamento')
     .addTag('agenda', 'CU07 – Manter Agenda')
     .build();

@@ -1,0 +1,102 @@
+import {
+  BadRequestException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { OpenRouterIaMedidasProvider } from './openrouter-ia-medidas.provider';
+
+describe('OpenRouterIaMedidasProvider', () => {
+  const chaveOriginal = process.env.OPENROUTER_API_KEY;
+  const modeloOriginal = process.env.OPENROUTER_MODEL;
+  let fetchMock: jest.SpyInstance;
+
+  afterEach(() => {
+    if (chaveOriginal === undefined) {
+      delete process.env.OPENROUTER_API_KEY;
+    } else {
+      process.env.OPENROUTER_API_KEY = chaveOriginal;
+    }
+    if (modeloOriginal === undefined) {
+      delete process.env.OPENROUTER_MODEL;
+    } else {
+      process.env.OPENROUTER_MODEL = modeloOriginal;
+    }
+    fetchMock?.mockRestore();
+  });
+
+  function criarProviderComChave(): OpenRouterIaMedidasProvider {
+    process.env.OPENROUTER_API_KEY = 'sk-or-test';
+    process.env.OPENROUTER_MODEL = 'openrouter/free';
+    return new OpenRouterIaMedidasProvider();
+  }
+
+  it('deve reportar desabilitado sem API key', () => {
+    delete process.env.OPENROUTER_API_KEY;
+    const provider = new OpenRouterIaMedidasProvider();
+    expect(provider.estaHabilitado()).toBe(false);
+  });
+
+  it('deve interpretar JSON válido do OpenRouter', async () => {
+    const provider = criarProviderComChave();
+    fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                comodos: [
+                  { nome: 'Sala', larguraM: 3, comprimentoM: 3 },
+                  { nome: 'Sala', larguraM: 3, comprimentoM: 3 },
+                  { nome: 'Quarto', larguraM: 7, comprimentoM: 9 },
+                ],
+                tipoAcabamento: 'PVC Branco',
+              }),
+            },
+          },
+        ],
+      }),
+    } as Response);
+
+    const resultado = await provider.interpretar(
+      '2 cômodos de 3x3 e outro de 7x9, PVC branco',
+    );
+
+    expect(resultado.provedor).toBe('openrouter');
+    expect(resultado.comodos).toHaveLength(3);
+    expect(resultado.tipoAcabamentoInferido).toBe('PVC Branco');
+    expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it('deve lançar ServiceUnavailableException em falha HTTP (E2)', async () => {
+    const provider = criarProviderComChave();
+    fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 503,
+      text: async () => 'unavailable',
+    } as Response);
+
+    await expect(provider.interpretar('sala 4x5')).rejects.toThrow(
+      ServiceUnavailableException,
+    );
+  });
+
+  it('deve lançar BadRequestException quando nenhum cômodo for identificado (E3)', async () => {
+    const provider = criarProviderComChave();
+    fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: '{"comodos":[],"tipoAcabamento":null}',
+            },
+          },
+        ],
+      }),
+    } as Response);
+
+    await expect(
+      provider.interpretar('quero um orçamento rápido'),
+    ).rejects.toThrow(BadRequestException);
+  });
+});

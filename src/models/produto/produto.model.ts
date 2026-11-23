@@ -7,6 +7,21 @@ export enum SituacaoProduto {
 }
 
 /**
+ * Papel do produto nas fórmulas estáticas do CU05 – Cálculo de Materiais.
+ * Define qual base dimensional (área ou perímetro) o coeficiente de consumo utiliza.
+ */
+export enum PapelCalculoMaterial {
+  /** Régua/placa principal do acabamento — base: área (m²). */
+  REGUA = 'REGUA',
+  /** Perfil cantoneira — base: perímetro (m). */
+  CANTONEIRA = 'CANTONEIRA',
+  /** Emenda H / junção — base: área (m²). */
+  EMENDA = 'EMENDA',
+  /** Kit de fixação — base: área (m²). */
+  KIT_FIXACAO = 'KIT_FIXACAO',
+}
+
+/**
  * Registro de auditoria das ações realizadas sobre o produto (CU03 – RN06).
  */
 export class ProdutoAuditLog {
@@ -49,6 +64,15 @@ export class Produto {
   unidadeMedida!: string;
   valorUnitario!: number;
   coeficienteConsumo!: number | null;
+  /**
+   * Papel nas fórmulas do CU05. Null = produto não participa do cálculo automático.
+   */
+  papelCalculo!: PapelCalculoMaterial | null;
+  /**
+   * Tipo de acabamento associado (ex.: "PVC Branco"). Obrigatório para REGUA;
+   * acessórios compartilhados podem omitir (aplicam-se a qualquer acabamento).
+   */
+  tipoAcabamento!: string | null;
   descricao!: string;
   situacao!: SituacaoProduto;
   historico!: ProdutoAuditLog[];
@@ -63,6 +87,8 @@ export class Produto {
     unidadeMedida: string;
     valorUnitario: number;
     coeficienteConsumo?: number | null;
+    papelCalculo?: PapelCalculoMaterial | null;
+    tipoAcabamento?: string | null;
     descricao?: string;
     situacao?: SituacaoProduto;
     historico?: ProdutoAuditLog[];
@@ -77,6 +103,10 @@ export class Produto {
     this.valorUnitario = data.valorUnitario;
     this.coeficienteConsumo =
       data.coeficienteConsumo !== undefined ? data.coeficienteConsumo : null;
+    this.papelCalculo =
+      data.papelCalculo !== undefined ? data.papelCalculo : null;
+    this.tipoAcabamento =
+      data.tipoAcabamento !== undefined ? data.tipoAcabamento : null;
     this.descricao = data.descricao ?? '';
     this.situacao = data.situacao ?? SituacaoProduto.ATIVO;
     this.historico = data.historico ?? [];

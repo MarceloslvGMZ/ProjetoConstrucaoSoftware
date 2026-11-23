@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Produto, ProdutoAuditLog, SituacaoProduto } from './produto.model';
+import {
+  PapelCalculoMaterial,
+  Produto,
+  ProdutoAuditLog,
+  SituacaoProduto,
+} from './produto.model';
 
 export class ProdutoAuditLogResponseDto {
   @ApiProperty()
@@ -57,6 +62,16 @@ export class ProdutoResponseDto {
   @ApiPropertyOptional({ example: 0.85, nullable: true })
   coeficienteConsumo!: number | null;
 
+  @ApiPropertyOptional({
+    enum: PapelCalculoMaterial,
+    example: PapelCalculoMaterial.REGUA,
+    nullable: true,
+  })
+  papelCalculo!: PapelCalculoMaterial | null;
+
+  @ApiPropertyOptional({ example: 'PVC Branco', nullable: true })
+  tipoAcabamento!: string | null;
+
   @ApiProperty({
     example: 'Régua de PVC branco liso 200mm x 6000mm',
   })
@@ -92,6 +107,8 @@ export class ProdutoResponseDto {
     dto.unidadeMedida = produto.unidadeMedida;
     dto.valorUnitario = produto.valorUnitario;
     dto.coeficienteConsumo = produto.coeficienteConsumo;
+    dto.papelCalculo = produto.papelCalculo;
+    dto.tipoAcabamento = produto.tipoAcabamento;
     dto.descricao = produto.descricao;
     dto.situacao = produto.situacao;
     dto.saldoEstoque = saldoEstoque;

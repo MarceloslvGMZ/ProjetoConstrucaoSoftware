@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
+  IsEnum,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -8,6 +9,7 @@ import {
   IsString,
   Min,
 } from 'class-validator';
+import { PapelCalculoMaterial } from './produto.model';
 
 /**
  * Payload de entrada para cadastro de um novo produto no catálogo (CU03 – UC02).
@@ -59,13 +61,34 @@ export class CreateProdutoDto {
   @ApiPropertyOptional({
     example: 0.85,
     description:
-      'Coeficiente de consumo utilizado pelo cálculo padrão de materiais (opcional, não pode ser negativo — RN02)',
+      'Coeficiente de consumo utilizado pelo cálculo padrão de materiais (opcional, não pode ser negativo — RN02). Para REGUA/EMENDA/KIT: unidades por m²; para CANTONEIRA: unidades por metro de perímetro.',
     minimum: 0,
   })
   @IsNumber({}, { message: 'Coeficiente de consumo deve ser numérico' })
   @Min(0, { message: 'O coeficiente de consumo não pode ser negativo' })
   @IsOptional()
   coeficienteConsumo?: number | null;
+
+  @ApiPropertyOptional({
+    enum: PapelCalculoMaterial,
+    example: PapelCalculoMaterial.REGUA,
+    description:
+      'Papel do produto nas fórmulas do CU05 (Cálculo de Materiais). Ausente = não participa do cálculo automático.',
+  })
+  @IsEnum(PapelCalculoMaterial, {
+    message: 'Papel de cálculo inválido',
+  })
+  @IsOptional()
+  papelCalculo?: PapelCalculoMaterial | null;
+
+  @ApiPropertyOptional({
+    example: 'PVC Branco',
+    description:
+      'Tipo de acabamento associado (ex.: PVC Branco, PVC Amadeirado). Usado pela calculadora para selecionar a régua principal.',
+  })
+  @IsString()
+  @IsOptional()
+  tipoAcabamento?: string | null;
 
   @ApiPropertyOptional({
     example: 'Régua de PVC branco liso 200mm x 6000mm, espessura 8mm',

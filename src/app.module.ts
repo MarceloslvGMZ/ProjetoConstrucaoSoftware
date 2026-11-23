@@ -8,6 +8,7 @@ import { RolesGuard } from './auth/roles.guard';
 import { AutenticacaoController } from './controllers/autenticacao.controller';
 import { UsuarioController } from './controllers/usuario.controller';
 import { AgendaModule } from './modules/agenda.module';
+import { CalculoMateriaisModule } from './modules/calculo-materiais.module';
 import { EstoqueModule } from './modules/estoque.module';
 import { OrcamentoModule } from './modules/orcamento.module';
 import { ProdutoModule } from './modules/produto.module';
@@ -22,6 +23,7 @@ import { UsuarioService } from './services/usuario.service';
     }),
     ProdutoModule,
     EstoqueModule,
+    CalculoMateriaisModule,
     OrcamentoModule,
     AgendaModule,
   ],
