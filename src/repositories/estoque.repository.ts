@@ -1,51 +1,60 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { ItemEstoqueEntity } from '../entities/item-estoque.entity';
+import { MovimentacaoEstoqueEntity } from '../entities/movimentacao-estoque.entity';
+import {
+  itemEstoqueToEntity,
+  itemEstoqueToModel,
+  movimentacaoToEntity,
+  movimentacaoToModel,
+} from '../mappers/domain.mappers';
 import {
   ItemEstoque,
   MovimentacaoEstoque,
 } from '../models/estoque/estoque.model';
 import { HistoricoMovimentacaoFiltroDto } from '../models/estoque/historico-movimentacao-filtro.dto';
 
-/**
- * Camada de persistência in-memory do Estoque e Histórico de Movimentações (CU04 – Manter Estoque).
- */
 @Injectable()
 export class EstoqueRepository {
-  private readonly saldos = new Map<string, ItemEstoque>();
-  private readonly movimentacoes: MovimentacaoEstoque[] = [];
-  private sequencialMovimentacao = 0;
+  constructor(
+    @InjectRepository(ItemEstoqueEntity)
+    private readonly saldoRepo: Repository<ItemEstoqueEntity>,
+    @InjectRepository(MovimentacaoEstoqueEntity)
+    private readonly movRepo: Repository<MovimentacaoEstoqueEntity>,
+  ) {}
 
-  proximoCodigoMovimentacao(): Promise<string> {
-    this.sequencialMovimentacao += 1;
-    const numeroFormatado = String(this.sequencialMovimentacao).padStart(
-      3,
-      '0',
-    );
-    return Promise.resolve(`MOV-${numeroFormatado}`);
+  async proximoCodigoMovimentacao(): Promise<string> {
+    const total = await this.movRepo.count();
+    const numeroFormatado = String(total + 1).padStart(3, '0');
+    return `MOV-${numeroFormatado}`;
   }
 
-  inicializarSaldo(
+  async inicializarSaldo(
     produtoId: string,
     dataReferencia = new Date(),
   ): Promise<ItemEstoque> {
-    const existente = this.saldos.get(produtoId);
+    const existente = await this.saldoRepo.findOne({ where: { produtoId } });
     if (existente) {
-      return Promise.resolve(existente);
+      return itemEstoqueToModel(existente);
     }
-
-    const novoItem = new ItemEstoque({
+    const novo = new ItemEstoque({
       produtoId,
       quantidadeAtual: 0,
       atualizadoEm: dataReferencia,
     });
-    this.saldos.set(produtoId, novoItem);
-    return Promise.resolve(novoItem);
+    const saved = await this.saldoRepo.save(itemEstoqueToEntity(novo));
+    return itemEstoqueToModel(saved);
   }
 
-  obterSaldoPorProdutoId(produtoId: string): Promise<ItemEstoque | undefined> {
-    return Promise.resolve(this.saldos.get(produtoId));
+  async obterSaldoPorProdutoId(
+    produtoId: string,
+  ): Promise<ItemEstoque | undefined> {
+    const row = await this.saldoRepo.findOne({ where: { produtoId } });
+    return row ? itemEstoqueToModel(row) : undefined;
   }
 
-  atualizarSaldo(
+  async atualizarSaldo(
     produtoId: string,
     novaQuantidade: number,
     atualizadoEm = new Date(),
@@ -55,82 +64,73 @@ export class EstoqueRepository {
       quantidadeAtual: novaQuantidade,
       atualizadoEm,
     });
-    this.saldos.set(produtoId, item);
-    return Promise.resolve(item);
+    const saved = await this.saldoRepo.save(itemEstoqueToEntity(item));
+    return itemEstoqueToModel(saved);
   }
 
-  removerSaldoProduto(produtoId: string): Promise<void> {
-    this.saldos.delete(produtoId);
-    return Promise.resolve();
+  async removerSaldoProduto(produtoId: string): Promise<void> {
+    await this.saldoRepo.delete({ produtoId });
   }
 
-  registrarMovimentacao(
+  async registrarMovimentacao(
     movimentacao: MovimentacaoEstoque,
   ): Promise<MovimentacaoEstoque> {
-    this.movimentacoes.push(movimentacao);
-    return Promise.resolve(movimentacao);
+    const saved = await this.movRepo.save(movimentacaoToEntity(movimentacao));
+    return movimentacaoToModel(saved);
   }
 
-  findMovimentacaoById(id: string): Promise<MovimentacaoEstoque | undefined> {
-    return Promise.resolve(this.movimentacoes.find((m) => m.id === id));
+  async findMovimentacaoById(
+    id: string,
+  ): Promise<MovimentacaoEstoque | undefined> {
+    const row = await this.movRepo.findOne({ where: { id } });
+    return row ? movimentacaoToModel(row) : undefined;
   }
 
-  possuiMovimentacoes(produtoId: string): Promise<boolean> {
-    return Promise.resolve(
-      this.movimentacoes.some((m) => m.produtoId === produtoId),
-    );
+  async possuiMovimentacoes(produtoId: string): Promise<boolean> {
+    return this.movRepo.exist({ where: { produtoId } });
   }
 
-  listarMovimentacoes(
+  async listarMovimentacoes(
     filtros?: HistoricoMovimentacaoFiltroDto,
   ): Promise<MovimentacaoEstoque[]> {
-    const filtradas = this.movimentacoes.filter((mov) => {
-      if (filtros?.produtoId && mov.produtoId !== filtros.produtoId) {
-        return false;
+    const qb = this.movRepo.createQueryBuilder('m');
+
+    if (filtros?.produtoId) {
+      qb.andWhere('m.produto_id = :produtoId', {
+        produtoId: filtros.produtoId,
+      });
+    }
+
+    if (filtros?.produto?.trim()) {
+      const termo = `%${filtros.produto.trim()}%`;
+      qb.andWhere(
+        '(LOWER(m.produto_nome) LIKE LOWER(:termo) OR LOWER(m.produto_codigo) LIKE LOWER(:termo))',
+        { termo },
+      );
+    }
+
+    if (filtros?.tipo) {
+      qb.andWhere('m.tipo = :tipo', { tipo: filtros.tipo });
+    }
+
+    if (filtros?.periodoInicial) {
+      const dataInicial = new Date(filtros.periodoInicial);
+      if (!isNaN(dataInicial.getTime())) {
+        qb.andWhere('m.data >= :inicio', { inicio: dataInicial });
       }
+    }
 
-      if (filtros?.produto?.trim()) {
-        const termo = filtros.produto.trim().toLowerCase();
-        const matchNome = mov.produtoNome.toLowerCase().includes(termo);
-        const matchCodigo = mov.produtoCodigo.toLowerCase().includes(termo);
-        if (!matchNome && !matchCodigo) {
-          return false;
-        }
+    if (filtros?.periodoFinal) {
+      const dataFinal = new Date(filtros.periodoFinal);
+      if (!isNaN(dataFinal.getTime())) {
+        dataFinal.setHours(23, 59, 59, 999);
+        qb.andWhere('m.data <= :fim', { fim: dataFinal });
       }
+    }
 
-      if (filtros?.tipo && mov.tipo !== filtros.tipo) {
-        return false;
-      }
+    qb.orderBy('m.data', 'DESC').addOrderBy('m.criado_em', 'DESC');
 
-      if (filtros?.periodoInicial) {
-        const dataInicial = new Date(filtros.periodoInicial);
-        if (!isNaN(dataInicial.getTime()) && mov.data < dataInicial) {
-          return false;
-        }
-      }
-
-      if (filtros?.periodoFinal) {
-        const dataFinal = new Date(filtros.periodoFinal);
-        if (!isNaN(dataFinal.getTime())) {
-          dataFinal.setHours(23, 59, 59, 999);
-          if (mov.data > dataFinal) {
-            return false;
-          }
-        }
-      }
-
-      return true;
-    });
-
-    // UC05 – Passo 7: Ordenar da movimentação mais recente para a mais antiga
-    filtradas.sort((a, b) => {
-      const diffData = b.data.getTime() - a.data.getTime();
-      if (diffData !== 0) {
-        return diffData;
-      }
-      return b.criadoEm.getTime() - a.criadoEm.getTime();
-    });
-
-    return Promise.resolve(filtradas);
+    const rows = await qb.getMany();
+    return rows.map(movimentacaoToModel);
   }
 }

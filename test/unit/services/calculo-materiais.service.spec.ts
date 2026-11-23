@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { UsuarioAutenticado } from '../../../src/auth/usuario-autenticado';
 import { CalculoMateriaisRepository } from '../../../src/repositories/calculo-materiais.repository';
 import { EstoqueRepository } from '../../../src/repositories/estoque.repository';
+import { OrcamentoRepository } from '../../../src/repositories/orcamento.repository';
 import { ProdutoRepository } from '../../../src/repositories/produto.repository';
 import {
   CalculoMateriaisService,
@@ -11,6 +12,7 @@ import {
 import { HeuristicoIaMedidasProvider } from '../../../src/services/ia/heuristico-ia-medidas.provider';
 import { OpenRouterIaMedidasProvider } from '../../../src/services/ia/openrouter-ia-medidas.provider';
 import { IaMedidasService } from '../../../src/services/ia-medidas.service';
+import { typeOrmTestImports } from '../../helpers/typeorm-test.providers';
 
 describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
   let service: CalculoMateriaisService;
@@ -27,6 +29,7 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
     delete process.env.OPENROUTER_API_KEY;
 
     const module: TestingModule = await Test.createTestingModule({
+      imports: [...typeOrmTestImports],
       providers: [
         CalculoMateriaisService,
         CalculoMateriaisRepository,
@@ -35,6 +38,10 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
         IaMedidasService,
         HeuristicoIaMedidasProvider,
         OpenRouterIaMedidasProvider,
+        {
+          provide: OrcamentoRepository,
+          useValue: { findAll: jest.fn(async () => []) },
+        },
       ],
     }).compile();
 

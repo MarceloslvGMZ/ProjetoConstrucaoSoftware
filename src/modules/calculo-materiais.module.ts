@@ -1,5 +1,9 @@
 import { Module, forwardRef } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { CalculoMateriaisController } from '../controllers/calculo-materiais.controller';
+import { CalculoMateriaisEntity } from '../entities/calculo-materiais.entity';
+import { ComodoCalculoEntity } from '../entities/comodo-calculo.entity';
+import { ItemCalculoEntity } from '../entities/item-calculo.entity';
 import { CalculoMateriaisRepository } from '../repositories/calculo-materiais.repository';
 import { CalculoMateriaisContract } from '../services/contracts/calculo-materiais.contract';
 import { CalculoMateriaisService } from '../services/calculo-materiais.service';
@@ -8,12 +12,15 @@ import { OpenRouterIaMedidasProvider } from '../services/ia/openrouter-ia-medida
 import { IaMedidasService } from '../services/ia-medidas.service';
 import { ProdutoModule } from './produto.module';
 
-/**
- * Módulo do Caso de Uso 05 – Cálculo de Materiais.
- * Exporta o contrato consumido pelo CU06 (Emitir Orçamento).
- */
 @Module({
-  imports: [forwardRef(() => ProdutoModule)],
+  imports: [
+    TypeOrmModule.forFeature([
+      CalculoMateriaisEntity,
+      ComodoCalculoEntity,
+      ItemCalculoEntity,
+    ]),
+    forwardRef(() => ProdutoModule),
+  ],
   controllers: [CalculoMateriaisController],
   providers: [
     CalculoMateriaisService,
