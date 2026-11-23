@@ -1,65 +1,63 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { ILike, Repository } from 'typeorm';
+import { UsuarioEntity } from '../entities/usuario.entity';
+import { usuarioToEntity, usuarioToModel } from '../mappers/domain.mappers';
 import { Usuario } from '../models/usuario/usuario.model';
 
-/**
- * Camada de persistência do Usuário.
- */
 @Injectable()
 export class UsuarioRepository {
-  private readonly usuarios: Usuario[] = [];
+  constructor(
+    @InjectRepository(UsuarioEntity)
+    private readonly repo: Repository<UsuarioEntity>,
+  ) {}
 
-  create(usuario: Usuario): Promise<Usuario> {
-    this.usuarios.push(usuario);
-    return Promise.resolve(usuario);
+  async create(usuario: Usuario): Promise<Usuario> {
+    const saved = await this.repo.save(usuarioToEntity(usuario));
+    return usuarioToModel(saved);
   }
 
-  findAll(): Promise<Usuario[]> {
-    return Promise.resolve([...this.usuarios]);
+  async findAll(): Promise<Usuario[]> {
+    const rows = await this.repo.find();
+    return rows.map(usuarioToModel);
   }
 
-  findById(id: string): Promise<Usuario | undefined> {
-    return Promise.resolve(this.usuarios.find((usuario) => usuario.id === id));
+  async findById(id: string): Promise<Usuario | undefined> {
+    const row = await this.repo.findOne({ where: { id } });
+    return row ? usuarioToModel(row) : undefined;
   }
 
-  findByEmail(email: string): Promise<Usuario | undefined> {
-    return Promise.resolve(
-      this.usuarios.find(
-        (usuario) => usuario.email.toLowerCase() === email.toLowerCase(),
-      ),
-    );
+  async findByEmail(email: string): Promise<Usuario | undefined> {
+    const row = await this.repo.findOne({
+      where: { email: ILike(email.trim()) },
+    });
+    return row ? usuarioToModel(row) : undefined;
   }
 
-  findByNome(nome: string): Promise<Usuario | undefined> {
-    return Promise.resolve(
-      this.usuarios.find(
-        (usuario) => usuario.nome.toLowerCase() === nome.toLowerCase(),
-      ),
-    );
+  async findByNome(nome: string): Promise<Usuario | undefined> {
+    const row = await this.repo.findOne({
+      where: { nome: ILike(nome.trim()) },
+    });
+    return row ? usuarioToModel(row) : undefined;
   }
 
-  search(filtro?: string): Promise<Usuario[]> {
+  async search(filtro?: string): Promise<Usuario[]> {
     if (!filtro?.trim()) {
       return this.findAll();
     }
-
-    const termo = filtro.trim().toLowerCase();
-    return Promise.resolve(
-      this.usuarios.filter(
-        (usuario) =>
-          usuario.nome.toLowerCase().includes(termo) ||
-          usuario.funcao.toLowerCase().includes(termo),
-      ),
-    );
+    const termo = `%${filtro.trim()}%`;
+    const rows = await this.repo.find({
+      where: [{ nome: ILike(termo) }, { funcao: ILike(termo) }],
+    });
+    return rows.map(usuarioToModel);
   }
 
-  update(usuario: Usuario): Promise<Usuario> {
-    const index = this.usuarios.findIndex((item) => item.id === usuario.id);
-    if (index === -1) {
-      return Promise.reject(
-        new Error(`Usuário ${usuario.id} não encontrado no repositório`),
-      );
+  async update(usuario: Usuario): Promise<Usuario> {
+    const exists = await this.repo.exist({ where: { id: usuario.id } });
+    if (!exists) {
+      throw new Error(`Usuário ${usuario.id} não encontrado no repositório`);
     }
-    this.usuarios[index] = usuario;
-    return Promise.resolve(usuario);
+    const saved = await this.repo.save(usuarioToEntity(usuario));
+    return usuarioToModel(saved);
   }
 }

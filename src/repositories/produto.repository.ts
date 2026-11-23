@@ -1,101 +1,119 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { FindOptionsWhere, ILike, Repository } from 'typeorm';
+import { ProdutoEntity } from '../entities/produto.entity';
+import { ProdutoHistoricoEntity } from '../entities/produto-historico.entity';
+import {
+  produtoHistoricoToEntity,
+  produtoHistoricoToModel,
+  produtoToEntity,
+  produtoToModel,
+} from '../mappers/domain.mappers';
 import { ProdutoFiltroDto } from '../models/produto/produto-filtro.dto';
 import { Produto, ProdutoAuditLog } from '../models/produto/produto.model';
 
-/**
- * Camada de persistência in-memory do Catálogo de Produtos (CU03 – Manter Produto).
- */
 @Injectable()
 export class ProdutoRepository {
-  private readonly produtos: Produto[] = [];
-  private readonly logsAuditoria: ProdutoAuditLog[] = [];
+  constructor(
+    @InjectRepository(ProdutoEntity)
+    private readonly repo: Repository<ProdutoEntity>,
+    @InjectRepository(ProdutoHistoricoEntity)
+    private readonly historicoRepo: Repository<ProdutoHistoricoEntity>,
+  ) {}
 
-  create(produto: Produto): Promise<Produto> {
-    this.produtos.push(produto);
-    return Promise.resolve(produto);
+  private async withHistorico(entity: ProdutoEntity): Promise<Produto> {
+    const logs = await this.historicoRepo.find({
+      where: { produtoId: entity.id },
+      order: { dataHora: 'ASC' },
+    });
+    return produtoToModel(entity, logs.map(produtoHistoricoToModel));
   }
 
-  findAll(): Promise<Produto[]> {
-    return Promise.resolve([...this.produtos]);
+  async create(produto: Produto): Promise<Produto> {
+    const saved = await this.repo.save(produtoToEntity(produto));
+    for (const log of produto.historico ?? []) {
+      await this.historicoRepo.save(produtoHistoricoToEntity(log));
+    }
+    return this.withHistorico(saved);
   }
 
-  findById(id: string): Promise<Produto | undefined> {
-    return Promise.resolve(this.produtos.find((p) => p.id === id));
+  async findAll(): Promise<Produto[]> {
+    const rows = await this.repo.find();
+    return Promise.all(rows.map((r) => this.withHistorico(r)));
   }
 
-  findByCodigo(codigo: string): Promise<Produto | undefined> {
-    const normalizado = codigo.trim().toLowerCase();
-    return Promise.resolve(
-      this.produtos.find((p) => p.codigo.trim().toLowerCase() === normalizado),
-    );
+  async findById(id: string): Promise<Produto | undefined> {
+    const row = await this.repo.findOne({ where: { id } });
+    return row ? this.withHistorico(row) : undefined;
   }
 
-  findByNome(nome: string): Promise<Produto | undefined> {
-    const normalizado = nome.trim().toLowerCase();
-    return Promise.resolve(
-      this.produtos.find((p) => p.nome.trim().toLowerCase() === normalizado),
-    );
+  async findByCodigo(codigo: string): Promise<Produto | undefined> {
+    const row = await this.repo
+      .createQueryBuilder('p')
+      .where('LOWER(TRIM(p.codigo)) = LOWER(:codigo)', {
+        codigo: codigo.trim(),
+      })
+      .getOne();
+    return row ? this.withHistorico(row) : undefined;
   }
 
-  search(filtros?: ProdutoFiltroDto): Promise<Produto[]> {
+  async findByNome(nome: string): Promise<Produto | undefined> {
+    const row = await this.repo
+      .createQueryBuilder('p')
+      .where('LOWER(TRIM(p.nome)) = LOWER(:nome)', { nome: nome.trim() })
+      .getOne();
+    return row ? this.withHistorico(row) : undefined;
+  }
+
+  async search(filtros?: ProdutoFiltroDto): Promise<Produto[]> {
     if (!filtros) {
       return this.findAll();
     }
 
-    const termoBusca = filtros.busca?.trim().toLowerCase();
-    const categoriaFiltro = filtros.categoria?.trim().toLowerCase();
+    const where: FindOptionsWhere<ProdutoEntity>[] = [];
+    const termoBusca = filtros.busca?.trim();
+    const categoriaFiltro = filtros.categoria?.trim();
 
-    return Promise.resolve(
-      this.produtos.filter((produto) => {
-        if (termoBusca) {
-          const matchNome = produto.nome.toLowerCase().includes(termoBusca);
-          const matchCodigo = produto.codigo.toLowerCase().includes(termoBusca);
-          if (!matchNome && !matchCodigo) {
-            return false;
-          }
-        }
+    if (termoBusca) {
+      const base: FindOptionsWhere<ProdutoEntity> = {};
+      if (filtros.situacao) base.situacao = filtros.situacao;
+      if (categoriaFiltro) base.categoria = ILike(categoriaFiltro);
 
-        if (
-          categoriaFiltro &&
-          produto.categoria.trim().toLowerCase() !== categoriaFiltro
-        ) {
-          return false;
-        }
-
-        if (filtros.situacao && produto.situacao !== filtros.situacao) {
-          return false;
-        }
-
-        return true;
-      }),
-    );
-  }
-
-  update(produto: Produto): Promise<Produto> {
-    const index = this.produtos.findIndex((item) => item.id === produto.id);
-    if (index === -1) {
-      return Promise.reject(
-        new Error(`Produto com ID ${produto.id} não encontrado`),
-      );
+      where.push({ ...base, nome: ILike(`%${termoBusca}%`) });
+      where.push({ ...base, codigo: ILike(`%${termoBusca}%`) });
+    } else {
+      const base: FindOptionsWhere<ProdutoEntity> = {};
+      if (filtros.situacao) base.situacao = filtros.situacao;
+      if (categoriaFiltro) base.categoria = ILike(categoriaFiltro);
+      where.push(base);
     }
-    this.produtos[index] = produto;
-    return Promise.resolve(produto);
+
+    const rows = await this.repo.find({ where });
+    return Promise.all(rows.map((r) => this.withHistorico(r)));
   }
 
-  delete(id: string): Promise<void> {
-    const index = this.produtos.findIndex((item) => item.id === id);
-    if (index !== -1) {
-      this.produtos.splice(index, 1);
+  async update(produto: Produto): Promise<Produto> {
+    const exists = await this.repo.exist({ where: { id: produto.id } });
+    if (!exists) {
+      throw new Error(`Produto com ID ${produto.id} não encontrado`);
     }
-    return Promise.resolve();
+    const saved = await this.repo.save(produtoToEntity(produto));
+    return this.withHistorico(saved);
   }
 
-  registrarLog(log: ProdutoAuditLog): Promise<void> {
-    this.logsAuditoria.push(log);
-    return Promise.resolve();
+  async delete(id: string): Promise<void> {
+    await this.historicoRepo.delete({ produtoId: id });
+    await this.repo.delete({ id });
   }
 
-  listarLogs(): Promise<ProdutoAuditLog[]> {
-    return Promise.resolve([...this.logsAuditoria]);
+  async registrarLog(log: ProdutoAuditLog): Promise<void> {
+    await this.historicoRepo.save(produtoHistoricoToEntity(log));
+  }
+
+  async listarLogs(): Promise<ProdutoAuditLog[]> {
+    const rows = await this.historicoRepo.find({
+      order: { dataHora: 'ASC' },
+    });
+    return rows.map(produtoHistoricoToModel);
   }
 }

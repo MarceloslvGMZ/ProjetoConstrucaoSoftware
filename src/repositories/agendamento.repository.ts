@@ -1,98 +1,116 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { AgendamentoEntity } from '../entities/agendamento.entity';
+import { MaterialAgendamentoEntity } from '../entities/material-agendamento.entity';
+import {
+  agendamentoToEntity,
+  agendamentoToModel,
+  materialAgendamentoToEntity,
+} from '../mappers/domain.mappers';
 import { AgendamentoFiltroDto } from '../models/agenda/agendamento-filtro.dto';
 import { Agendamento } from '../models/agenda/agendamento.model';
 
-/**
- * Camada de persistência in-memory do Agendamento (CU07).
- */
 @Injectable()
 export class AgendamentoRepository {
-  private readonly agendamentos: Agendamento[] = [];
+  constructor(
+    @InjectRepository(AgendamentoEntity)
+    private readonly repo: Repository<AgendamentoEntity>,
+    @InjectRepository(MaterialAgendamentoEntity)
+    private readonly materialRepo: Repository<MaterialAgendamentoEntity>,
+  ) {}
 
-  create(agendamento: Agendamento): Promise<Agendamento> {
-    this.agendamentos.push(agendamento);
-    return Promise.resolve(agendamento);
+  private async hydrate(entity: AgendamentoEntity): Promise<Agendamento> {
+    const materiais = await this.materialRepo.find({
+      where: { agendamentoId: entity.id },
+    });
+    return agendamentoToModel(entity, materiais);
   }
 
-  findAll(): Promise<Agendamento[]> {
-    return Promise.resolve([...this.agendamentos]);
+  private async persistMateriais(agendamento: Agendamento): Promise<void> {
+    await this.materialRepo.delete({ agendamentoId: agendamento.id });
+    if (agendamento.materiaisResumo.length) {
+      await this.materialRepo.save(
+        agendamento.materiaisResumo.map((m) =>
+          materialAgendamentoToEntity(m, agendamento.id),
+        ),
+      );
+    }
   }
 
-  findById(id: string): Promise<Agendamento | undefined> {
-    return Promise.resolve(this.agendamentos.find((a) => a.id === id));
+  async create(agendamento: Agendamento): Promise<Agendamento> {
+    const saved = await this.repo.save(agendamentoToEntity(agendamento));
+    await this.persistMateriais(agendamento);
+    return this.hydrate(saved);
   }
 
-  findByOrcamentoId(orcamentoId: string): Promise<Agendamento | undefined> {
-    return Promise.resolve(
-      this.agendamentos.find((a) => a.orcamentoId === orcamentoId),
-    );
+  async findAll(): Promise<Agendamento[]> {
+    const rows = await this.repo.find();
+    return Promise.all(rows.map((r) => this.hydrate(r)));
   }
 
-  search(filtros?: AgendamentoFiltroDto): Promise<Agendamento[]> {
+  async findById(id: string): Promise<Agendamento | undefined> {
+    const row = await this.repo.findOne({ where: { id } });
+    return row ? this.hydrate(row) : undefined;
+  }
+
+  async findByOrcamentoId(
+    orcamentoId: string,
+  ): Promise<Agendamento | undefined> {
+    const row = await this.repo.findOne({ where: { orcamentoId } });
+    return row ? this.hydrate(row) : undefined;
+  }
+
+  async search(filtros?: AgendamentoFiltroDto): Promise<Agendamento[]> {
     if (!filtros) {
       return this.findAll();
     }
 
-    return Promise.resolve(
-      this.agendamentos.filter((item) => {
-        if (
-          filtros.cliente?.trim() &&
-          !item.clienteNome
-            .toLowerCase()
-            .includes(filtros.cliente.trim().toLowerCase())
-        ) {
-          return false;
-        }
+    const qb = this.repo.createQueryBuilder('a');
 
-        if (filtros.situacao && item.situacao !== filtros.situacao) {
-          return false;
-        }
+    if (filtros.cliente?.trim()) {
+      qb.andWhere('LOWER(a.cliente_nome) LIKE LOWER(:cliente)', {
+        cliente: `%${filtros.cliente.trim()}%`,
+      });
+    }
 
-        if (filtros.data) {
-          // Filtro por dia específico (comparação de data sem considerar horário)
-          const dataFiltroStr = filtros.data.split('T')[0];
-          const dataItemStr = item.dataInicio.toISOString().split('T')[0];
-          if (dataItemStr !== dataFiltroStr) {
-            return false;
-          }
-        }
+    if (filtros.situacao) {
+      qb.andWhere('a.situacao = :situacao', { situacao: filtros.situacao });
+    }
 
-        if (filtros.dataInicio) {
-          const inicio = new Date(filtros.dataInicio);
-          if (item.dataInicio < inicio) {
-            return false;
-          }
-        }
+    if (filtros.data) {
+      const dataFiltroStr = filtros.data.split('T')[0];
+      qb.andWhere('DATE(a.data_inicio) = :dia', { dia: dataFiltroStr });
+    }
 
-        if (filtros.dataFim) {
-          const fim = new Date(filtros.dataFim);
-          fim.setHours(23, 59, 59, 999);
-          if (item.dataInicio > fim) {
-            return false;
-          }
-        }
+    if (filtros.dataInicio) {
+      qb.andWhere('a.data_inicio >= :inicio', {
+        inicio: new Date(filtros.dataInicio),
+      });
+    }
 
-        return true;
-      }),
-    );
+    if (filtros.dataFim) {
+      const fim = new Date(filtros.dataFim);
+      fim.setHours(23, 59, 59, 999);
+      qb.andWhere('a.data_inicio <= :fim', { fim });
+    }
+
+    const rows = await qb.getMany();
+    return Promise.all(rows.map((r) => this.hydrate(r)));
   }
 
-  update(agendamento: Agendamento): Promise<Agendamento> {
-    const index = this.agendamentos.findIndex((a) => a.id === agendamento.id);
-    if (index === -1) {
-      return Promise.reject(
-        new Error(`Agendamento com ID ${agendamento.id} não encontrado`),
-      );
+  async update(agendamento: Agendamento): Promise<Agendamento> {
+    const exists = await this.repo.exist({ where: { id: agendamento.id } });
+    if (!exists) {
+      throw new Error(`Agendamento com ID ${agendamento.id} não encontrado`);
     }
-    this.agendamentos[index] = agendamento;
-    return Promise.resolve(agendamento);
+    const saved = await this.repo.save(agendamentoToEntity(agendamento));
+    await this.persistMateriais(agendamento);
+    return this.hydrate(saved);
   }
 
-  delete(id: string): Promise<void> {
-    const index = this.agendamentos.findIndex((a) => a.id === id);
-    if (index !== -1) {
-      this.agendamentos.splice(index, 1);
-    }
-    return Promise.resolve();
+  async delete(id: string): Promise<void> {
+    await this.materialRepo.delete({ agendamentoId: id });
+    await this.repo.delete({ id });
   }
 }

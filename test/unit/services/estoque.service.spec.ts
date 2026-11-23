@@ -14,9 +14,11 @@ import { RegistrarAjusteEstoqueDto } from '../../../src/models/estoque/registrar
 import { RegistrarEntradaEstoqueDto } from '../../../src/models/estoque/registrar-entrada.dto';
 import { SituacaoProduto } from '../../../src/models/produto/produto.model';
 import { EstoqueRepository } from '../../../src/repositories/estoque.repository';
+import { OrcamentoRepository } from '../../../src/repositories/orcamento.repository';
 import { ProdutoRepository } from '../../../src/repositories/produto.repository';
 import { EstoqueService } from '../../../src/services/estoque.service';
 import { ProdutoService } from '../../../src/services/produto.service';
+import { typeOrmTestImports } from '../../helpers/typeorm-test.providers';
 
 describe('EstoqueService (CU04 – Manter Estoque)', () => {
   let estoqueService: EstoqueService;
@@ -31,11 +33,18 @@ describe('EstoqueService (CU04 – Manter Estoque)', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
+      imports: [...typeOrmTestImports],
       providers: [
         EstoqueService,
         ProdutoService,
         EstoqueRepository,
         ProdutoRepository,
+        {
+          provide: OrcamentoRepository,
+          useValue: {
+            findAll: jest.fn(async () => []),
+          },
+        },
       ],
     }).compile();
 

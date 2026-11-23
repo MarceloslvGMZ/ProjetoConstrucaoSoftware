@@ -113,8 +113,7 @@ export class ProdutoService {
     // UC02 R7: Criar o registro de estoque correspondente com saldo zero
     await this.estoqueRepository.inicializarSaldo(salvo.id, agora);
 
-    // UC02 R8 / RN06: Registrar a ação em log
-    await this.produtoRepository.registrarLog(logInclusao);
+    // Log de inclusão já persiste via produto.historico no create (RN06)
 
     return ProdutoResponseDto.fromModel(salvo, 0);
   }
@@ -322,8 +321,8 @@ export class ProdutoService {
     });
 
     produto.historico.push(log);
-    const atualizado = await this.produtoRepository.update(produto);
     await this.produtoRepository.registrarLog(log);
+    const atualizado = await this.produtoRepository.update(produto);
 
     const saldo = await this.estoqueRepository.obterSaldoPorProdutoId(
       atualizado.id,
