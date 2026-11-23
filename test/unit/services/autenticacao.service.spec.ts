@@ -5,15 +5,15 @@ import {
   AUTH_MAX_TENTATIVAS,
   MSG_ACESSO_BLOQUEADO,
   MSG_CREDENCIAIS_INVALIDAS,
-} from '../auth/auth.constants';
+} from '../../../src/auth/auth.constants';
 import {
   FuncaoUsuario,
   SituacaoUsuario,
   Usuario,
-} from '../models/usuario/usuario.model';
-import { UsuarioRepository } from '../repositories/usuario.repository';
-import { AutenticacaoService } from './autenticacao.service';
-import { UsuarioService } from './usuario.service';
+} from '../../../src/models/usuario/usuario.model';
+import { UsuarioRepository } from '../../../src/repositories/usuario.repository';
+import { AutenticacaoService } from '../../../src/services/autenticacao.service';
+import { UsuarioService } from '../../../src/services/usuario.service';
 
 describe('AutenticacaoService (CU02)', () => {
   let service: AutenticacaoService;

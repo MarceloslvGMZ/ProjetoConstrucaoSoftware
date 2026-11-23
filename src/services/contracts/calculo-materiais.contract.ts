@@ -1,5 +1,3 @@
-import { Injectable } from '@nestjs/common';
-
 /**
  * Representação de um item de material/insumo calculado no CU05 (Cálculo de Materiais).
  * Os produtos são confeccionados sob encomenda e sob medida.
@@ -28,7 +26,7 @@ export interface CalculoMateriaisAprovadoDto {
 
 /**
  * Contrato de integração com o Caso de Uso 05 – Cálculo de Materiais.
- * A implementação real deste caso de uso está sob a responsabilidade de outro membro da equipe.
+ * Implementado por CalculoMateriaisService e consumido pelo CU06.
  */
 export abstract class CalculoMateriaisContract {
   abstract obterCalculoPorId(
@@ -40,11 +38,10 @@ export abstract class CalculoMateriaisContract {
 }
 
 /**
- * Implementação Mock/Stub em memória do contrato do CU05.
- * Permite que o CU06 (Emitir Orçamento) funcione de forma autônoma e completa nos testes e no ambiente de execução.
+ * Stub em memória do contrato do CU05.
+ * Mantido para testes unitários isolados do CU06/CU07 sem subir o módulo completo.
  */
-@Injectable()
-export class CalculoMateriaisStubService implements CalculoMateriaisContract {
+export class CalculoMateriaisStubService extends CalculoMateriaisContract {
   private readonly calculos: CalculoMateriaisAprovadoDto[] = [
     {
       id: 'calc-pvc-001',

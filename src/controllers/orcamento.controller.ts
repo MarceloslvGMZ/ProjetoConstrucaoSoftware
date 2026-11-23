@@ -37,7 +37,7 @@ import { OrcamentoService } from '../services/orcamento.service';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('orcamentos')
 export class OrcamentoController {
-  constructor(private readonly orcamentoService: OrcamentoService) { }
+  constructor(private readonly orcamentoService: OrcamentoService) {}
 
   @Post()
   @ApiOperation({

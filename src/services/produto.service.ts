@@ -14,6 +14,7 @@ import {
   ProdutoResponseDto,
 } from '../models/produto/produto-response.dto';
 import {
+  PapelCalculoMaterial,
   Produto,
   ProdutoAuditLog,
   SituacaoProduto,
@@ -41,6 +42,11 @@ export class ProdutoService {
     usuario: UsuarioAutenticado,
   ): Promise<ProdutoResponseDto> {
     this.validarValoresNumericos(dto.valorUnitario, dto.coeficienteConsumo);
+    this.validarCamposCalculo(
+      dto.papelCalculo,
+      dto.tipoAcabamento,
+      dto.coeficienteConsumo,
+    );
 
     const codigoNormalizado = dto.codigo.trim();
     const nomeNormalizado = dto.nome.trim();
@@ -91,6 +97,10 @@ export class ProdutoService {
       valorUnitario: dto.valorUnitario,
       coeficienteConsumo:
         dto.coeficienteConsumo !== undefined ? dto.coeficienteConsumo : null,
+      papelCalculo: dto.papelCalculo !== undefined ? dto.papelCalculo : null,
+      tipoAcabamento: dto.tipoAcabamento?.trim()
+        ? dto.tipoAcabamento.trim()
+        : null,
       descricao: dto.descricao?.trim() ?? '',
       situacao: SituacaoProduto.ATIVO,
       historico: [logInclusao],
@@ -198,6 +208,18 @@ export class ProdutoService {
 
     this.validarValoresNumericos(dto.valorUnitario, dto.coeficienteConsumo);
 
+    const papelEfetivo =
+      dto.papelCalculo !== undefined ? dto.papelCalculo : produto.papelCalculo;
+    const tipoEfetivo =
+      dto.tipoAcabamento !== undefined
+        ? dto.tipoAcabamento
+        : produto.tipoAcabamento;
+    const coeficienteEfetivo =
+      dto.coeficienteConsumo !== undefined
+        ? dto.coeficienteConsumo
+        : produto.coeficienteConsumo;
+    this.validarCamposCalculo(papelEfetivo, tipoEfetivo, coeficienteEfetivo);
+
     if (dto.codigo !== undefined) {
       const novoCodigo = dto.codigo.trim();
       if (!novoCodigo) {
@@ -255,6 +277,16 @@ export class ProdutoService {
 
     if (dto.coeficienteConsumo !== undefined) {
       produto.coeficienteConsumo = dto.coeficienteConsumo;
+    }
+
+    if (dto.papelCalculo !== undefined) {
+      produto.papelCalculo = dto.papelCalculo;
+    }
+
+    if (dto.tipoAcabamento !== undefined) {
+      produto.tipoAcabamento = dto.tipoAcabamento?.trim()
+        ? dto.tipoAcabamento.trim()
+        : null;
     }
 
     if (dto.descricao !== undefined) {
@@ -371,6 +403,39 @@ export class ProdutoService {
       throw new BadRequestException({
         campo: 'coeficienteConsumo',
         motivo: 'O coeficiente de consumo não pode ser negativo',
+      });
+    }
+  }
+
+  /**
+   * Garante pré-condições do CU05: produtos participantes do cálculo precisam
+   * de coeficiente (e a régua principal precisa de tipo de acabamento).
+   */
+  private validarCamposCalculo(
+    papelCalculo?: PapelCalculoMaterial | null,
+    tipoAcabamento?: string | null,
+    coeficienteConsumo?: number | null,
+  ): void {
+    if (!papelCalculo) {
+      return;
+    }
+
+    if (coeficienteConsumo === null || coeficienteConsumo === undefined) {
+      throw new BadRequestException({
+        campo: 'coeficienteConsumo',
+        motivo:
+          'Produtos com papel no cálculo de materiais devem ter coeficiente de consumo cadastrado',
+      });
+    }
+
+    if (
+      papelCalculo === PapelCalculoMaterial.REGUA &&
+      (!tipoAcabamento || !tipoAcabamento.trim())
+    ) {
+      throw new BadRequestException({
+        campo: 'tipoAcabamento',
+        motivo:
+          'Réguas principais devem informar o tipo de acabamento (ex.: PVC Branco)',
       });
     }
   }

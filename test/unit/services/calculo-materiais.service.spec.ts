@@ -1,0 +1,202 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { UsuarioAutenticado } from '../../../src/auth/usuario-autenticado';
+import { CalculoMateriaisRepository } from '../../../src/repositories/calculo-materiais.repository';
+import { EstoqueRepository } from '../../../src/repositories/estoque.repository';
+import { ProdutoRepository } from '../../../src/repositories/produto.repository';
+import {
+  CalculoMateriaisService,
+  VALOR_INSTALACAO_POR_M2,
+} from '../../../src/services/calculo-materiais.service';
+import { HeuristicoIaMedidasProvider } from '../../../src/services/ia/heuristico-ia-medidas.provider';
+import { OpenRouterIaMedidasProvider } from '../../../src/services/ia/openrouter-ia-medidas.provider';
+import { IaMedidasService } from '../../../src/services/ia-medidas.service';
+
+describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
+  let service: CalculoMateriaisService;
+
+  const usuarioMock: UsuarioAutenticado = {
+    id: 'user-vendas-1',
+    nome: 'Vendedor Teste',
+    email: 'vendas@forros.com',
+    funcao: 'Vendas',
+  };
+
+  beforeEach(async () => {
+    // Garante fallback heurístico nos testes (sem chamar OpenRouter de verdade)
+    delete process.env.OPENROUTER_API_KEY;
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        CalculoMateriaisService,
+        CalculoMateriaisRepository,
+        ProdutoRepository,
+        EstoqueRepository,
+        IaMedidasService,
+        HeuristicoIaMedidasProvider,
+        OpenRouterIaMedidasProvider,
+      ],
+    }).compile();
+
+    service = module.get<CalculoMateriaisService>(CalculoMateriaisService);
+    await service.onModuleInit();
+  });
+
+  it('deve ser instanciado e semear catálogo base', async () => {
+    expect(service).toBeDefined();
+    const opcoes = await service.obterOpcoes();
+    expect(opcoes.tiposAcabamento).toEqual(
+      expect.arrayContaining(['PVC Branco', 'PVC Amadeirado']),
+    );
+    expect(opcoes.valorInstalacaoPorM2).toBe(VALOR_INSTALACAO_POR_M2);
+  });
+
+  describe('calcularManual', () => {
+    it('deve calcular área, materiais e valor estimado (fluxo principal)', async () => {
+      const resultado = await service.calcularManual(
+        {
+          larguraM: 4,
+          comprimentoM: 5,
+          tipoAcabamento: 'PVC Branco',
+          margemPerdaPercentual: 10,
+          nomeAmbiente: 'Sala',
+        },
+        usuarioMock,
+      );
+
+      expect(resultado.areaTotalM2).toBe(20);
+      expect(resultado.quantidadeComodos).toBe(1);
+      expect(resultado.comodos[0].nome).toBe('Sala');
+      expect(resultado.itens.length).toBe(4);
+      expect(resultado.valorMateriais).toBeGreaterThan(0);
+      expect(resultado.valorInstalacaoEstimada).toBe(
+        20 * VALOR_INSTALACAO_POR_M2,
+      );
+      expect(resultado.valorEstimadoTotal).toBe(
+        resultado.valorMateriais + resultado.valorInstalacaoEstimada,
+      );
+      expect(resultado.tipoServico).toBe('Forro de PVC Branco');
+      expect(resultado.origem).toBe('MANUAL');
+
+      const viaContrato = await service.obterCalculoPorId(resultado.id);
+      expect(viaContrato).not.toBeNull();
+      expect(viaContrato!.valorEstimadoMateriais).toBe(
+        resultado.valorMateriais,
+      );
+      expect(viaContrato!.itens.length).toBe(4);
+    });
+
+    it('deve rejeitar largura ou comprimento inválidos (E1)', async () => {
+      await expect(
+        service.calcularManual(
+          {
+            larguraM: 0,
+            comprimentoM: 5,
+            tipoAcabamento: 'PVC Branco',
+            margemPerdaPercentual: 10,
+          },
+          usuarioMock,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.calcularManual(
+          {
+            larguraM: 4,
+            comprimentoM: -1,
+            tipoAcabamento: 'PVC Branco',
+            margemPerdaPercentual: 10,
+          },
+          usuarioMock,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('deve rejeitar acabamento sem produtos cadastrados (E2)', async () => {
+      await expect(
+        service.calcularManual(
+          {
+            larguraM: 3,
+            comprimentoM: 3,
+            tipoAcabamento: 'Acabamento Inexistente',
+            margemPerdaPercentual: 10,
+          },
+          usuarioMock,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('interpretarComIa', () => {
+    it('deve identificar múltiplos cômodos e somar áreas (R3)', async () => {
+      const resultado = await service.interpretarComIa(
+        {
+          textoLivre: '2 cômodos de 3x3 e outro de 7x9, PVC branco',
+          margemPerdaPercentual: 10,
+        },
+        usuarioMock,
+      );
+
+      // 2*(3*3) + 7*9 = 18 + 63 = 81
+      expect(resultado.quantidadeComodos).toBe(3);
+      expect(resultado.areaTotalM2).toBe(81);
+      expect(resultado.origem).toBe('IA');
+      expect(resultado.tipoAcabamento).toBe('PVC Branco');
+      expect(resultado.itens.length).toBe(4);
+    });
+
+    it('deve exigir texto livre (E1)', async () => {
+      await expect(
+        service.interpretarComIa({ textoLivre: '   ' }, usuarioMock),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('deve informar quando não identificar medidas (E3)', async () => {
+      await expect(
+        service.interpretarComIa(
+          { textoLivre: 'quero um orçamento rápido por favor' },
+          usuarioMock,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('recalcular', () => {
+    it('deve alterar acabamento/margem e recalcular', async () => {
+      const original = await service.calcularManual(
+        {
+          larguraM: 4,
+          comprimentoM: 5,
+          tipoAcabamento: 'PVC Branco',
+          margemPerdaPercentual: 10,
+        },
+        usuarioMock,
+      );
+
+      const recalculado = await service.recalcular(
+        original.id,
+        {
+          tipoAcabamento: 'PVC Amadeirado',
+          margemPerdaPercentual: 15,
+        },
+        usuarioMock,
+      );
+
+      expect(recalculado.id).toBe(original.id);
+      expect(recalculado.tipoAcabamento).toBe('PVC Amadeirado');
+      expect(recalculado.margemPerdaPercentual).toBe(15);
+      expect(recalculado.areaTotalM2).toBe(20);
+      expect(recalculado.valorMateriais).not.toBe(original.valorMateriais);
+    });
+
+    it('deve lançar NotFoundException para id inexistente', async () => {
+      await expect(
+        service.recalcular(
+          'id-inexistente',
+          { margemPerdaPercentual: 5 },
+          usuarioMock,
+        ),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+});

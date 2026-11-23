@@ -1,16 +1,16 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { UsuarioAutenticado } from '../auth/usuario-autenticado';
-import { CreateAgendamentoDto } from '../models/agenda/create-agendamento.dto';
-import { SituacaoAgendamento } from '../models/agenda/agendamento.model';
-import { AgendamentoRepository } from '../repositories/agendamento.repository';
-import { OrcamentoRepository } from '../repositories/orcamento.repository';
+import { UsuarioAutenticado } from '../../../src/auth/usuario-autenticado';
+import { CreateAgendamentoDto } from '../../../src/models/agenda/create-agendamento.dto';
+import { SituacaoAgendamento } from '../../../src/models/agenda/agendamento.model';
+import { AgendamentoRepository } from '../../../src/repositories/agendamento.repository';
+import { OrcamentoRepository } from '../../../src/repositories/orcamento.repository';
 import {
   CalculoMateriaisContract,
   CalculoMateriaisStubService,
-} from './contracts/calculo-materiais.contract';
-import { AgendaService } from './agenda.service';
-import { OrcamentoService } from './orcamento.service';
+} from '../../../src/services/contracts/calculo-materiais.contract';
+import { AgendaService } from '../../../src/services/agenda.service';
+import { OrcamentoService } from '../../../src/services/orcamento.service';
 
 describe('AgendaService (CU07 – Manter Agenda)', () => {
   let agendaService: AgendaService;

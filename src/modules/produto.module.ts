@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { ProdutoController } from '../controllers/produto.controller';
 import { EstoqueRepository } from '../repositories/estoque.repository';
 import { ProdutoRepository } from '../repositories/produto.repository';
@@ -9,7 +9,7 @@ import { OrcamentoModule } from './orcamento.module';
  * Módulo encapsulado do Caso de Uso 03 – Manter Produto.
  */
 @Module({
-  imports: [OrcamentoModule],
+  imports: [forwardRef(() => OrcamentoModule)],
   controllers: [ProdutoController],
   providers: [ProdutoService, ProdutoRepository, EstoqueRepository],
   exports: [ProdutoService, ProdutoRepository, EstoqueRepository],

@@ -50,7 +50,8 @@ export class RegistrarAjusteEstoqueDto {
     return value;
   })
   @IsEnum(TipoAjusteEstoque, {
-    message: 'O tipo de ajuste deve ser Acrescentar (Acréscimo) ou Reduzir (Redução)',
+    message:
+      'O tipo de ajuste deve ser Acrescentar (Acréscimo) ou Reduzir (Redução)',
   })
   tipoAjuste!: TipoAjusteEstoque;
 
@@ -65,7 +66,8 @@ export class RegistrarAjusteEstoqueDto {
 
   @ApiProperty({
     example: 'Avaria identificada durante conferência física no galpão',
-    description: 'Justificativa obrigatória que explica o motivo do ajuste (R3)',
+    description:
+      'Justificativa obrigatória que explica o motivo do ajuste (R3)',
   })
   @IsString()
   @IsNotEmpty({ message: 'A justificativa é de preenchimento obrigatório' })
