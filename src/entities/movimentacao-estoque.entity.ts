@@ -38,7 +38,7 @@ export class MovimentacaoEstoqueEntity {
   @Column({ name: 'saldo_posterior', type: 'decimal', precision: 12, scale: 3 })
   saldoPosterior!: string;
 
-  @Column({ type: 'datetime' })
+  @Column({ type: 'timestamptz' })
   data!: Date;
 
   @Column({ name: 'usuario_responsavel_id', type: 'varchar', length: 36 })
@@ -61,6 +61,6 @@ export class MovimentacaoEstoqueEntity {
   })
   movimentacaoOrigemId!: string | null;
 
-  @Column({ name: 'criado_em', type: 'datetime' })
+  @Column({ name: 'criado_em', type: 'timestamptz' })
   criadoEm!: Date;
 }

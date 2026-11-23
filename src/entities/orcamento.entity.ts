@@ -60,7 +60,7 @@ export class OrcamentoEntity {
   @Column({ name: 'validade_dias', type: 'int', default: 15 })
   validadeDias!: number;
 
-  @Column({ name: 'data_validade', type: 'datetime' })
+  @Column({ name: 'data_validade', type: 'timestamptz' })
   dataValidade!: Date;
 
   @Column({ type: 'varchar', length: 20 })
@@ -69,7 +69,7 @@ export class OrcamentoEntity {
   @Column({ name: 'possui_agendamento', type: 'boolean', default: false })
   possuiAgendamento!: boolean;
 
-  @Column({ name: 'data_emissao', type: 'datetime', nullable: true })
+  @Column({ name: 'data_emissao', type: 'timestamptz', nullable: true })
   dataEmissao!: Date | null;
 
   @Column({ name: 'criado_por_id', type: 'varchar', length: 36 })
@@ -78,9 +78,9 @@ export class OrcamentoEntity {
   @Column({ name: 'criado_por_nome', type: 'varchar', length: 120 })
   criadoPorNome!: string;
 
-  @Column({ name: 'criado_em', type: 'datetime' })
+  @Column({ name: 'criado_em', type: 'timestamptz' })
   criadoEm!: Date;
 
-  @Column({ name: 'atualizado_em', type: 'datetime' })
+  @Column({ name: 'atualizado_em', type: 'timestamptz' })
   atualizadoEm!: Date;
 }

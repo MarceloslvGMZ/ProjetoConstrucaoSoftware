@@ -11,7 +11,7 @@ export class ProdutoHistoricoEntity {
   @Column({ name: 'usuario_id', type: 'varchar', length: 36 })
   usuarioId!: string;
 
-  @Column({ name: 'data_hora', type: 'datetime' })
+  @Column({ name: 'data_hora', type: 'timestamptz' })
   dataHora!: Date;
 
   @Column({ name: 'usuario_nome', type: 'varchar', length: 120 })

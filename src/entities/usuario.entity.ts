@@ -27,12 +27,12 @@ export class UsuarioEntity {
   @Column({ name: 'tentativas_incorretas', type: 'int', default: 0 })
   tentativasIncorretas!: number;
 
-  @Column({ name: 'bloqueado_ate', type: 'datetime', nullable: true })
+  @Column({ name: 'bloqueado_ate', type: 'timestamptz', nullable: true })
   bloqueadoAte!: Date | null;
 
-  @Column({ name: 'criado_em', type: 'datetime' })
+  @Column({ name: 'criado_em', type: 'timestamptz' })
   criadoEm!: Date;
 
-  @Column({ name: 'atualizado_em', type: 'datetime' })
+  @Column({ name: 'atualizado_em', type: 'timestamptz' })
   atualizadoEm!: Date;
 }
