@@ -16,12 +16,27 @@ export class ComodoIdentificado {
   larguraM!: number;
   comprimentoM!: number;
   areaM2!: number;
+  /**
+   * True quando laterais foram aproximadas a partir de área (ex.: só "35m²").
+   * O perímetro passa a ser estimativa (sala quadrada equivalente).
+   */
+  dimensoesInferidas!: boolean;
 
-  constructor(data: { nome: string; larguraM: number; comprimentoM: number }) {
+  constructor(data: {
+    nome: string;
+    larguraM: number;
+    comprimentoM: number;
+    areaM2?: number;
+    dimensoesInferidas?: boolean;
+  }) {
     this.nome = data.nome;
     this.larguraM = data.larguraM;
     this.comprimentoM = data.comprimentoM;
-    this.areaM2 = Number((data.larguraM * data.comprimentoM).toFixed(4));
+    this.areaM2 =
+      data.areaM2 !== undefined
+        ? Number(data.areaM2.toFixed(4))
+        : Number((data.larguraM * data.comprimentoM).toFixed(4));
+    this.dimensoesInferidas = data.dimensoesInferidas ?? false;
   }
 }
 

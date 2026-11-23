@@ -20,12 +20,20 @@ export class ComodoIdentificadoDto {
   @ApiProperty({ example: 9 })
   areaM2!: number;
 
+  @ApiProperty({
+    example: false,
+    description:
+      'True quando largura/comprimento foram aproximados a partir de área em m²',
+  })
+  dimensoesInferidas!: boolean;
+
   static fromModel(comodo: ComodoIdentificado): ComodoIdentificadoDto {
     const dto = new ComodoIdentificadoDto();
     dto.nome = comodo.nome;
     dto.larguraM = comodo.larguraM;
     dto.comprimentoM = comodo.comprimentoM;
     dto.areaM2 = comodo.areaM2;
+    dto.dimensoesInferidas = comodo.dimensoesInferidas;
     return dto;
   }
 }

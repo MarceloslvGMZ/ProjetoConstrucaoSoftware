@@ -101,4 +101,56 @@ describe('OpenRouterIaMedidasProvider', () => {
       provider.interpretar('quero um orçamento rápido'),
     ).rejects.toThrow(BadRequestException);
   });
+
+  it('deve expandir áreas em m² com quantidade e marcar dimensões inferidas', async () => {
+    const provider = criarProviderComChave();
+    fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  comodos: [
+                    {
+                      nome: 'Cômodo',
+                      larguraM: null,
+                      comprimentoM: null,
+                      areaM2: 35,
+                      quantidade: 3,
+                    },
+                    {
+                      nome: 'Cômodo',
+                      larguraM: null,
+                      comprimentoM: null,
+                      areaM2: 50,
+                      quantidade: 2,
+                    },
+                    {
+                      nome: 'Cômodo',
+                      larguraM: null,
+                      comprimentoM: null,
+                      areaM2: 125,
+                      quantidade: 2,
+                    },
+                  ],
+                  tipoAcabamento: null,
+                }),
+              },
+            },
+          ],
+        }),
+    } as Response);
+
+    const resultado = await provider.interpretar(
+      '7 cômodos: 3 com 35m², 2 com 50m² e 2 com 125m²',
+    );
+
+    expect(resultado.comodos).toHaveLength(7);
+    expect(
+      resultado.comodos.reduce((acc, c) => acc + c.areaM2, 0),
+    ).toBeCloseTo(455, 4);
+    expect(resultado.comodos.every((c) => c.dimensoesInferidas)).toBe(true);
+  });
 });

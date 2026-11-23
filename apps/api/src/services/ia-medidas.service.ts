@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { HeuristicoIaMedidasProvider } from './ia/heuristico-ia-medidas.provider';
 import { InterpretacaoMedidasResultado } from './ia/ia-medidas.types';
 import { OpenRouterIaMedidasProvider } from './ia/openrouter-ia-medidas.provider';
@@ -7,8 +12,9 @@ export type { InterpretacaoMedidasResultado } from './ia/ia-medidas.types';
 
 /**
  * Fachada do Assistente de IA (CU05).
- * - Com OPENROUTER_API_KEY: usa OpenRouter (E2 em caso de falha).
- * - Sem chave: usa interpretador heurístico local (dev/testes).
+ * - Com OPENROUTER_API_KEY: tenta OpenRouter; se não identificar medidas ou
+ *   a API falhar, cai no interpretador heurístico local.
+ * - Sem chave: usa só o heurístico.
  */
 @Injectable()
 export class IaMedidasService {
@@ -40,11 +46,31 @@ export class IaMedidasService {
       });
     }
 
-    if (this.openRouter.estaHabilitado()) {
-      return this.openRouter.interpretar(texto);
+    if (!this.openRouter.estaHabilitado()) {
+      return this.heuristico.interpretar(texto);
     }
 
-    return this.heuristico.interpretar(texto);
+    try {
+      return await this.openRouter.interpretar(texto);
+    } catch (erro) {
+      const podeDegradar =
+        erro instanceof BadRequestException ||
+        erro instanceof ServiceUnavailableException;
+
+      if (!podeDegradar) {
+        throw erro;
+      }
+
+      this.logger.warn(
+        `OpenRouter indisponível ou sem medidas — tentando heurístico (${erro instanceof Error ? erro.message : String(erro)})`,
+      );
+
+      try {
+        return await this.heuristico.interpretar(texto);
+      } catch {
+        throw erro;
+      }
+    }
   }
 
   usandoOpenRouter(): boolean {

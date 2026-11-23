@@ -6,7 +6,8 @@ import {
 } from './ia-medidas.types';
 
 /**
- * Interpretador local determinístico (fallback sem API key / testes).
+ * Interpretador local determinístico (fallback sem API key / testes / IA vazia).
+ * Aceita L×C e áreas em m² com quantidade.
  */
 @Injectable()
 export class HeuristicoIaMedidasProvider implements IaMedidasProvider {
@@ -29,7 +30,7 @@ export class HeuristicoIaMedidasProvider implements IaMedidasProvider {
         new BadRequestException({
           campo: 'textoLivre',
           motivo:
-            'Não foi possível identificar cômodos ou medidas no texto informado. Reescreva informando dimensões (ex.: "2 cômodos de 3x3 e outro de 7x9").',
+            'Não foi possível identificar cômodos ou medidas no texto informado. Reescreva informando dimensões (ex.: "2 cômodos de 3x3 e outro de 7x9") ou áreas (ex.: "3 cômodos com 35m²").',
         }),
       );
     }
@@ -48,6 +49,24 @@ export class HeuristicoIaMedidasProvider implements IaMedidasProvider {
       .replace(/×/g, 'x')
       .replace(/\s+/g, ' ');
 
+    const spansCobertos: Array<{ inicio: number; fim: number }> = [];
+
+    // "3 cômodos com 35m²" / "2 ambientes de 50 m2"
+    const padraoQtdArea =
+      /(\d+)\s*(?:c[oô]modos?|ambientes?|salas?|quartos?)\s*(?:com|de|em)?\s*(\d+(?:\.\d+)?)\s*(?:m²|m2|metros?\s*quadrados?)/gi;
+
+    // "3 com 35m²" / "outros 2 com 125m²" (sem repetir a palavra cômodo)
+    const padraoQtdComArea =
+      /(\d+)\s+com\s+(\d+(?:\.\d+)?)\s*(?:m²|m2|metros?\s*quadrados?)/gi;
+
+    // "sala 35m²" / "cômodo de 50 m2"
+    const padraoNomeArea =
+      /(?:(sala|quarto|cozinha|banheiro|escrit[oó]rio|varanda|garagem|c[oô]modo|ambiente)\s*(?:casal|solteiro|social|de\s+estar)?\s*(?:com|de|em)?\s*)(\d+(?:\.\d+)?)\s*(?:m²|m2|metros?\s*quadrados?)/gi;
+
+    // área avulsa "125m²" (após padrões com quantidade/nome)
+    const padraoAreaAvulsa =
+      /(\d+(?:\.\d+)?)\s*(?:m²|m2|metros?\s*quadrados?)/gi;
+
     const padraoQuantidade =
       /(\d+)\s*(?:c[oô]modos?|ambientes?|salas?|quartos?)\s*(?:de\s+)?(\d+(?:\.\d+)?)\s*[xX]\s*(\d+(?:\.\d+)?)/gi;
 
@@ -57,10 +76,56 @@ export class HeuristicoIaMedidasProvider implements IaMedidasProvider {
     const padraoAvulso =
       /(?:^|[^\d.])(\d+(?:\.\d+)?)\s*[xX]\s*(\d+(?:\.\d+)?)(?!\s*[xX])/g;
 
-    const spansCobertos: Array<{ inicio: number; fim: number }> = [];
-
     let match: RegExpExecArray | null;
+
+    while ((match = padraoQtdArea.exec(normalizado)) !== null) {
+      const qtd = Number(match[1]);
+      const area = Number(match[2]);
+      if (!this.areaValida(area) || qtd < 1) {
+        continue;
+      }
+      spansCobertos.push({
+        inicio: match.index,
+        fim: match.index + match[0].length,
+      });
+      this.adicionarPorArea(comodos, area, qtd);
+    }
+
+    while ((match = padraoQtdComArea.exec(normalizado)) !== null) {
+      if (this.estaCoberto(match.index, match[0].length, spansCobertos)) {
+        continue;
+      }
+      const qtd = Number(match[1]);
+      const area = Number(match[2]);
+      if (!this.areaValida(area) || qtd < 1) {
+        continue;
+      }
+      spansCobertos.push({
+        inicio: match.index,
+        fim: match.index + match[0].length,
+      });
+      this.adicionarPorArea(comodos, area, qtd);
+    }
+
+    while ((match = padraoNomeArea.exec(normalizado)) !== null) {
+      if (this.estaCoberto(match.index, match[0].length, spansCobertos)) {
+        continue;
+      }
+      const area = Number(match[2]);
+      if (!this.areaValida(area)) {
+        continue;
+      }
+      spansCobertos.push({
+        inicio: match.index,
+        fim: match.index + match[0].length,
+      });
+      this.adicionarPorArea(comodos, area, 1, this.capitalizar(match[1]));
+    }
+
     while ((match = padraoQuantidade.exec(normalizado)) !== null) {
+      if (this.estaCoberto(match.index, match[0].length, spansCobertos)) {
+        continue;
+      }
       const qtd = Number(match[1]);
       const largura = Number(match[2]);
       const comprimento = Number(match[3]);
@@ -130,7 +195,45 @@ export class HeuristicoIaMedidasProvider implements IaMedidasProvider {
       );
     }
 
+    // Áreas avulsas restantes (ex.: "outros 2 com 125m²" já coberto por qtd;
+    // "125m² e 80m²" sem quantidade => 1 cada)
+    while ((match = padraoAreaAvulsa.exec(normalizado)) !== null) {
+      if (this.estaCoberto(match.index, match[0].length, spansCobertos)) {
+        continue;
+      }
+      const area = Number(match[1]);
+      if (!this.areaValida(area)) {
+        continue;
+      }
+      spansCobertos.push({
+        inicio: match.index,
+        fim: match.index + match[0].length,
+      });
+      this.adicionarPorArea(comodos, area, 1);
+    }
+
     return comodos;
+  }
+
+  private adicionarPorArea(
+    comodos: ComodoIdentificado[],
+    areaM2: number,
+    quantidade: number,
+    nomeBase = 'Cômodo',
+  ): void {
+    const lado = Number(Math.sqrt(areaM2).toFixed(4));
+    const qtd = Math.min(50, Math.max(1, Math.round(quantidade)));
+    for (let i = 0; i < qtd; i++) {
+      comodos.push(
+        new ComodoIdentificado({
+          nome: `${nomeBase} ${comodos.length + 1}`.slice(0, 80),
+          larguraM: lado,
+          comprimentoM: lado,
+          areaM2,
+          dimensoesInferidas: true,
+        }),
+      );
+    }
   }
 
   private inferirAcabamento(texto: string): string | null {
@@ -142,6 +245,10 @@ export class HeuristicoIaMedidasProvider implements IaMedidasProvider {
       return 'PVC Branco';
     }
     return null;
+  }
+
+  private areaValida(area: number): boolean {
+    return Number.isFinite(area) && area > 0 && area <= 5000;
   }
 
   private dimensaoValida(largura: number, comprimento: number): boolean {
