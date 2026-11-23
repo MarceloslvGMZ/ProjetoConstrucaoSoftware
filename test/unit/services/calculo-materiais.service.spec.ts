@@ -1,16 +1,16 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { UsuarioAutenticado } from '../auth/usuario-autenticado';
-import { CalculoMateriaisRepository } from '../repositories/calculo-materiais.repository';
-import { EstoqueRepository } from '../repositories/estoque.repository';
-import { ProdutoRepository } from '../repositories/produto.repository';
+import { UsuarioAutenticado } from '../../../src/auth/usuario-autenticado';
+import { CalculoMateriaisRepository } from '../../../src/repositories/calculo-materiais.repository';
+import { EstoqueRepository } from '../../../src/repositories/estoque.repository';
+import { ProdutoRepository } from '../../../src/repositories/produto.repository';
 import {
   CalculoMateriaisService,
   VALOR_INSTALACAO_POR_M2,
-} from './calculo-materiais.service';
-import { HeuristicoIaMedidasProvider } from './ia/heuristico-ia-medidas.provider';
-import { OpenRouterIaMedidasProvider } from './ia/openrouter-ia-medidas.provider';
-import { IaMedidasService } from './ia-medidas.service';
+} from '../../../src/services/calculo-materiais.service';
+import { HeuristicoIaMedidasProvider } from '../../../src/services/ia/heuristico-ia-medidas.provider';
+import { OpenRouterIaMedidasProvider } from '../../../src/services/ia/openrouter-ia-medidas.provider';
+import { IaMedidasService } from '../../../src/services/ia-medidas.service';
 
 describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
   let service: CalculoMateriaisService;
@@ -69,7 +69,9 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
       expect(resultado.comodos[0].nome).toBe('Sala');
       expect(resultado.itens.length).toBe(4);
       expect(resultado.valorMateriais).toBeGreaterThan(0);
-      expect(resultado.valorInstalacaoEstimada).toBe(20 * VALOR_INSTALACAO_POR_M2);
+      expect(resultado.valorInstalacaoEstimada).toBe(
+        20 * VALOR_INSTALACAO_POR_M2,
+      );
       expect(resultado.valorEstimadoTotal).toBe(
         resultado.valorMateriais + resultado.valorInstalacaoEstimada,
       );
@@ -78,7 +80,9 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
 
       const viaContrato = await service.obterCalculoPorId(resultado.id);
       expect(viaContrato).not.toBeNull();
-      expect(viaContrato!.valorEstimadoMateriais).toBe(resultado.valorMateriais);
+      expect(viaContrato!.valorEstimadoMateriais).toBe(
+        resultado.valorMateriais,
+      );
       expect(viaContrato!.itens.length).toBe(4);
     });
 

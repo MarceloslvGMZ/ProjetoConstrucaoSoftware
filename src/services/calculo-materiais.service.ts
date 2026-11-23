@@ -384,7 +384,9 @@ export class CalculoMateriaisService
   private async buscarModeloPorId(id: string): Promise<CalculoMateriais> {
     const calculo = await this.calculoRepository.findById(id);
     if (!calculo) {
-      throw new NotFoundException(`Cálculo de materiais '${id}' não encontrado`);
+      throw new NotFoundException(
+        `Cálculo de materiais '${id}' não encontrado`,
+      );
     }
     return calculo;
   }

@@ -1,14 +1,14 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { UsuarioAutenticado } from '../auth/usuario-autenticado';
-import { CreateOrcamentoDto } from '../models/orcamento/create-orcamento.dto';
-import { SituacaoOrcamento } from '../models/orcamento/orcamento.model';
-import { OrcamentoRepository } from '../repositories/orcamento.repository';
+import { UsuarioAutenticado } from '../../../src/auth/usuario-autenticado';
+import { CreateOrcamentoDto } from '../../../src/models/orcamento/create-orcamento.dto';
+import { SituacaoOrcamento } from '../../../src/models/orcamento/orcamento.model';
+import { OrcamentoRepository } from '../../../src/repositories/orcamento.repository';
 import {
   CalculoMateriaisContract,
   CalculoMateriaisStubService,
-} from './contracts/calculo-materiais.contract';
-import { OrcamentoService } from './orcamento.service';
+} from '../../../src/services/contracts/calculo-materiais.contract';
+import { OrcamentoService } from '../../../src/services/orcamento.service';
 
 describe('OrcamentoService (CU06 – Emitir Orçamento)', () => {
   let service: OrcamentoService;

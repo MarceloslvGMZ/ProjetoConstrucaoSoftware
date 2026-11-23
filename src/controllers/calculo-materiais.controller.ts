@@ -16,6 +16,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { CalcularManualDto } from '../models/calculo-materiais/calcular-manual.dto';
@@ -25,6 +26,7 @@ import {
 } from '../models/calculo-materiais/calculo-materiais-response.dto';
 import { InterpretarIaDto } from '../models/calculo-materiais/interpretar-ia.dto';
 import { RecalcularDto } from '../models/calculo-materiais/recalcular.dto';
+import { FuncaoUsuario } from '../models/usuario/usuario.model';
 import { CalculoMateriaisService } from '../services/calculo-materiais.service';
 
 /**
@@ -33,9 +35,12 @@ import { CalculoMateriaisService } from '../services/calculo-materiais.service';
 @ApiTags('calculos-materiais')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(FuncaoUsuario.ADMINISTRADOR, FuncaoUsuario.VENDAS)
 @Controller('calculos-materiais')
 export class CalculoMateriaisController {
-  constructor(private readonly calculoMateriaisService: CalculoMateriaisService) {}
+  constructor(
+    private readonly calculoMateriaisService: CalculoMateriaisService,
+  ) {}
 
   @Get('opcoes')
   @ApiOperation({

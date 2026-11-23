@@ -149,7 +149,9 @@ export class CalculoMateriaisResponseDto {
     dto.origem = calculo.origem;
     dto.tipoAcabamento = calculo.tipoAcabamento;
     dto.margemPerdaPercentual = calculo.margemPerdaPercentual;
-    dto.comodos = calculo.comodos.map((c) => ComodoIdentificadoDto.fromModel(c));
+    dto.comodos = calculo.comodos.map((c) =>
+      ComodoIdentificadoDto.fromModel(c),
+    );
     dto.quantidadeComodos = calculo.comodos.length;
     dto.areaTotalM2 = calculo.areaTotalM2;
     dto.perimetroTotalM = calculo.perimetroTotalM;

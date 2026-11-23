@@ -12,29 +12,33 @@ import {
 export class HeuristicoIaMedidasProvider implements IaMedidasProvider {
   readonly nome = 'heuristico' as const;
 
-  async interpretar(textoLivre: string): Promise<InterpretacaoMedidasResultado> {
+  interpretar(textoLivre: string): Promise<InterpretacaoMedidasResultado> {
     const texto = textoLivre?.trim();
     if (!texto) {
-      throw new BadRequestException({
-        campo: 'textoLivre',
-        motivo: 'Informe as medidas em texto livre',
-      });
+      return Promise.reject(
+        new BadRequestException({
+          campo: 'textoLivre',
+          motivo: 'Informe as medidas em texto livre',
+        }),
+      );
     }
 
     const comodos = this.extrairComodos(texto);
     if (comodos.length === 0) {
-      throw new BadRequestException({
-        campo: 'textoLivre',
-        motivo:
-          'Não foi possível identificar cômodos ou medidas no texto informado. Reescreva informando dimensões (ex.: "2 cômodos de 3x3 e outro de 7x9").',
-      });
+      return Promise.reject(
+        new BadRequestException({
+          campo: 'textoLivre',
+          motivo:
+            'Não foi possível identificar cômodos ou medidas no texto informado. Reescreva informando dimensões (ex.: "2 cômodos de 3x3 e outro de 7x9").',
+        }),
+      );
     }
 
-    return {
+    return Promise.resolve({
       comodos,
       tipoAcabamentoInferido: this.inferirAcabamento(texto),
       provedor: 'heuristico',
-    };
+    });
   }
 
   private extrairComodos(texto: string): ComodoIdentificado[] {

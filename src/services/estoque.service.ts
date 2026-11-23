@@ -276,8 +276,7 @@ export class EstoqueService {
       if (origem.produtoId !== produto.id) {
         throw new BadRequestException({
           campo: 'movimentacaoOrigemId',
-          motivo:
-            'A movimentação de origem informada pertence a outro produto',
+          motivo: 'A movimentação de origem informada pertence a outro produto',
         });
       }
     }
@@ -347,9 +346,7 @@ export class EstoqueService {
    * Lista as movimentações da mais recente para a mais antiga, com filtros de produto, tipo e período.
    * As movimentações são somente para leitura (R4).
    */
-  async consultarHistorico(
-    filtros?: HistoricoMovimentacaoFiltroDto,
-  ): Promise<{
+  async consultarHistorico(filtros?: HistoricoMovimentacaoFiltroDto): Promise<{
     total: number;
     mensagem?: string;
     movimentacoes: MovimentacaoEstoqueResponseDto[];

@@ -64,8 +64,7 @@ export class EstoqueController {
     @Query('busca') busca?: string,
     @Query('estoqueBaixo') estoqueBaixo?: string,
   ) {
-    const apenasEstoqueBaixo =
-      estoqueBaixo === 'true' || estoqueBaixo === '1';
+    const apenasEstoqueBaixo = estoqueBaixo === 'true' || estoqueBaixo === '1';
     return this.estoqueService.consultarEstoque(
       nome ?? busca,
       apenasEstoqueBaixo,

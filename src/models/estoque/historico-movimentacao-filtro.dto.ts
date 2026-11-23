@@ -26,7 +26,8 @@ export class HistoricoMovimentacaoFiltroDto {
   @ApiPropertyOptional({
     enum: TipoMovimentacaoEstoque,
     example: TipoMovimentacaoEstoque.ENTRADA,
-    description: 'Filtrar por tipo de movimentação (Entrada, Saida/Saída ou Ajuste)',
+    description:
+      'Filtrar por tipo de movimentação (Entrada, Saida/Saída ou Ajuste)',
   })
   @Transform(({ value }: { value: unknown }) => {
     if (typeof value !== 'string') {

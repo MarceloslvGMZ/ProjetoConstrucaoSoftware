@@ -2,7 +2,7 @@ import {
   BadRequestException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { OpenRouterIaMedidasProvider } from './openrouter-ia-medidas.provider';
+import { OpenRouterIaMedidasProvider } from '../../../../src/services/ia/openrouter-ia-medidas.provider';
 
 describe('OpenRouterIaMedidasProvider', () => {
   const chaveOriginal = process.env.OPENROUTER_API_KEY;
@@ -39,22 +39,23 @@ describe('OpenRouterIaMedidasProvider', () => {
     const provider = criarProviderComChave();
     fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
-      json: async () => ({
-        choices: [
-          {
-            message: {
-              content: JSON.stringify({
-                comodos: [
-                  { nome: 'Sala', larguraM: 3, comprimentoM: 3 },
-                  { nome: 'Sala', larguraM: 3, comprimentoM: 3 },
-                  { nome: 'Quarto', larguraM: 7, comprimentoM: 9 },
-                ],
-                tipoAcabamento: 'PVC Branco',
-              }),
+      json: () =>
+        Promise.resolve({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  comodos: [
+                    { nome: 'Sala', larguraM: 3, comprimentoM: 3 },
+                    { nome: 'Sala', larguraM: 3, comprimentoM: 3 },
+                    { nome: 'Quarto', larguraM: 7, comprimentoM: 9 },
+                  ],
+                  tipoAcabamento: 'PVC Branco',
+                }),
+              },
             },
-          },
-        ],
-      }),
+          ],
+        }),
     } as Response);
 
     const resultado = await provider.interpretar(
@@ -72,7 +73,7 @@ describe('OpenRouterIaMedidasProvider', () => {
     fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: false,
       status: 503,
-      text: async () => 'unavailable',
+      text: () => Promise.resolve('unavailable'),
     } as Response);
 
     await expect(provider.interpretar('sala 4x5')).rejects.toThrow(
@@ -84,15 +85,16 @@ describe('OpenRouterIaMedidasProvider', () => {
     const provider = criarProviderComChave();
     fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
-      json: async () => ({
-        choices: [
-          {
-            message: {
-              content: '{"comodos":[],"tipoAcabamento":null}',
+      json: () =>
+        Promise.resolve({
+          choices: [
+            {
+              message: {
+                content: '{"comodos":[],"tipoAcabamento":null}',
+              },
             },
-          },
-        ],
-      }),
+          ],
+        }),
     } as Response);
 
     await expect(

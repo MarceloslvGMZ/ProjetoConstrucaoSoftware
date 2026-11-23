@@ -2,21 +2,21 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { Test, TestingModule } from '@nestjs/testing';
-import { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import { UsuarioAutenticado } from '../../../src/auth/usuario-autenticado';
 import {
   MotivoEntradaEstoque,
   MotivoSaidaEstoque,
   StatusNivelEstoque,
   TipoAjusteEstoque,
   TipoMovimentacaoEstoque,
-} from '../models/estoque/estoque.model';
-import { RegistrarAjusteEstoqueDto } from '../models/estoque/registrar-ajuste.dto';
-import { RegistrarEntradaEstoqueDto } from '../models/estoque/registrar-entrada.dto';
-import { SituacaoProduto } from '../models/produto/produto.model';
-import { EstoqueRepository } from '../repositories/estoque.repository';
-import { ProdutoRepository } from '../repositories/produto.repository';
-import { EstoqueService } from './estoque.service';
-import { ProdutoService } from './produto.service';
+} from '../../../src/models/estoque/estoque.model';
+import { RegistrarAjusteEstoqueDto } from '../../../src/models/estoque/registrar-ajuste.dto';
+import { RegistrarEntradaEstoqueDto } from '../../../src/models/estoque/registrar-entrada.dto';
+import { SituacaoProduto } from '../../../src/models/produto/produto.model';
+import { EstoqueRepository } from '../../../src/repositories/estoque.repository';
+import { ProdutoRepository } from '../../../src/repositories/produto.repository';
+import { EstoqueService } from '../../../src/services/estoque.service';
+import { ProdutoService } from '../../../src/services/produto.service';
 
 describe('EstoqueService (CU04 – Manter Estoque)', () => {
   let estoqueService: EstoqueService;
@@ -358,9 +358,7 @@ describe('EstoqueService (CU04 – Manter Estoque)', () => {
         observacao: 'Observação opcional do modal Figma',
       });
       expect(validateSync(ajusteAcrescimoDto)).toHaveLength(0);
-      expect(ajusteAcrescimoDto.tipoAjuste).toBe(
-        TipoAjusteEstoque.ACRESCENTAR,
-      );
+      expect(ajusteAcrescimoDto.tipoAjuste).toBe(TipoAjusteEstoque.ACRESCENTAR);
 
       const ajusteReducaoDto = plainToInstance(RegistrarAjusteEstoqueDto, {
         produtoId: 'prod-1',

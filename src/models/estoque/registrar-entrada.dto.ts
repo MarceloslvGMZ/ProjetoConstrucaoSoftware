@@ -16,7 +16,8 @@ import { MotivoEntradaEstoque } from './estoque.model';
 export class RegistrarEntradaEstoqueDto {
   @ApiProperty({
     example: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
-    description: 'Identificador do produto ativo que receberá a entrada (R2 / R4)',
+    description:
+      'Identificador do produto ativo que receberá a entrada (R2 / R4)',
   })
   @IsString()
   @IsNotEmpty({ message: 'O produto é obrigatório' })

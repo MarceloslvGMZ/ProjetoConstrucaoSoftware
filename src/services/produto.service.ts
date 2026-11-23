@@ -97,8 +97,7 @@ export class ProdutoService {
       valorUnitario: dto.valorUnitario,
       coeficienteConsumo:
         dto.coeficienteConsumo !== undefined ? dto.coeficienteConsumo : null,
-      papelCalculo:
-        dto.papelCalculo !== undefined ? dto.papelCalculo : null,
+      papelCalculo: dto.papelCalculo !== undefined ? dto.papelCalculo : null,
       tipoAcabamento: dto.tipoAcabamento?.trim()
         ? dto.tipoAcabamento.trim()
         : null,

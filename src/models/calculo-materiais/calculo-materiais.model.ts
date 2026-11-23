@@ -17,11 +17,7 @@ export class ComodoIdentificado {
   comprimentoM!: number;
   areaM2!: number;
 
-  constructor(data: {
-    nome: string;
-    larguraM: number;
-    comprimentoM: number;
-  }) {
+  constructor(data: { nome: string; larguraM: number; comprimentoM: number }) {
     this.nome = data.nome;
     this.larguraM = data.larguraM;
     this.comprimentoM = data.comprimentoM;

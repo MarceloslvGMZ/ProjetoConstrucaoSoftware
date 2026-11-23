@@ -131,10 +131,7 @@ export class ProdutoController {
       'Permitido apenas se o produto não possuir movimentações de estoque nem vínculo com orçamentos (UC05 / RN03).',
   })
   @ApiNoContentResponse({ description: 'Produto excluído com sucesso' })
-  excluir(
-    @Param('id') id: string,
-    @CurrentUser() usuario: UsuarioAutenticado,
-  ) {
+  excluir(@Param('id') id: string, @CurrentUser() usuario: UsuarioAutenticado) {
     return this.produtoService.excluir(id, usuario);
   }
 }

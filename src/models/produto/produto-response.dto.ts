@@ -95,10 +95,7 @@ export class ProdutoResponseDto {
   @ApiProperty()
   atualizadoEm!: Date;
 
-  static fromModel(
-    produto: Produto,
-    saldoEstoque = 0,
-  ): ProdutoResponseDto {
+  static fromModel(produto: Produto, saldoEstoque = 0): ProdutoResponseDto {
     const dto = new ProdutoResponseDto();
     dto.id = produto.id;
     dto.codigo = produto.codigo;

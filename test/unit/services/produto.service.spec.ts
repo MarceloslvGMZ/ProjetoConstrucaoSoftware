@@ -4,23 +4,21 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { UsuarioAutenticado } from '../auth/usuario-autenticado';
-import {
-  MotivoEntradaEstoque,
-} from '../models/estoque/estoque.model';
+import { UsuarioAutenticado } from '../../../src/auth/usuario-autenticado';
+import { MotivoEntradaEstoque } from '../../../src/models/estoque/estoque.model';
 import {
   ClienteOrcamento,
   ItemOrcamentoCalculado,
   Orcamento,
   SituacaoOrcamento,
-} from '../models/orcamento/orcamento.model';
-import { CreateProdutoDto } from '../models/produto/create-produto.dto';
-import { SituacaoProduto } from '../models/produto/produto.model';
-import { EstoqueRepository } from '../repositories/estoque.repository';
-import { OrcamentoRepository } from '../repositories/orcamento.repository';
-import { ProdutoRepository } from '../repositories/produto.repository';
-import { EstoqueService } from './estoque.service';
-import { ProdutoService } from './produto.service';
+} from '../../../src/models/orcamento/orcamento.model';
+import { CreateProdutoDto } from '../../../src/models/produto/create-produto.dto';
+import { SituacaoProduto } from '../../../src/models/produto/produto.model';
+import { EstoqueRepository } from '../../../src/repositories/estoque.repository';
+import { OrcamentoRepository } from '../../../src/repositories/orcamento.repository';
+import { ProdutoRepository } from '../../../src/repositories/produto.repository';
+import { EstoqueService } from '../../../src/services/estoque.service';
+import { ProdutoService } from '../../../src/services/produto.service';
 
 describe('ProdutoService (CU03 – Manter Produto)', () => {
   let produtoService: ProdutoService;
@@ -252,9 +250,9 @@ describe('ProdutoService (CU03 – Manter Produto)', () => {
 
       expect(inativado.valorUnitario).toBe(32.5);
       expect(inativado.situacao).toBe(SituacaoProduto.INATIVO);
-      expect(
-        inativado.historico.some((h) => h.acao === 'INATIVACAO'),
-      ).toBe(true);
+      expect(inativado.historico.some((h) => h.acao === 'INATIVACAO')).toBe(
+        true,
+      );
 
       // RN04: Não deve aparecer em listarAtivos()
       const ativosAposInativar = await produtoService.listarAtivos();
@@ -271,9 +269,9 @@ describe('ProdutoService (CU03 – Manter Produto)', () => {
         usuarioMock,
       );
       expect(reativado.situacao).toBe(SituacaoProduto.ATIVO);
-      expect(
-        reativado.historico.some((h) => h.acao === 'REATIVACAO'),
-      ).toBe(true);
+      expect(reativado.historico.some((h) => h.acao === 'REATIVACAO')).toBe(
+        true,
+      );
 
       const ativosAposReativar = await produtoService.listarAtivos();
       expect(ativosAposReativar.some((p) => p.id === criado.id)).toBe(true);

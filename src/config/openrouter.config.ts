@@ -16,9 +16,9 @@ export function carregarOpenRouterConfig(
 ): OpenRouterConfig {
   const apiKey = (env.OPENROUTER_API_KEY ?? '').trim();
   const model = (env.OPENROUTER_MODEL ?? 'openrouter/free').trim();
-  const baseUrl = (
-    env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1'
-  ).trim().replace(/\/$/, '');
+  const baseUrl = (env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1')
+    .trim()
+    .replace(/\/$/, '');
   const timeoutRaw = Number(env.OPENROUTER_TIMEOUT_MS ?? 30000);
   const timeoutMs =
     Number.isFinite(timeoutRaw) && timeoutRaw > 0 ? timeoutRaw : 30000;

@@ -29,7 +29,9 @@ export class IaMedidasService {
     }
   }
 
-  async interpretar(textoLivre: string): Promise<InterpretacaoMedidasResultado> {
+  async interpretar(
+    textoLivre: string,
+  ): Promise<InterpretacaoMedidasResultado> {
     const texto = textoLivre?.trim();
     if (!texto) {
       throw new BadRequestException({

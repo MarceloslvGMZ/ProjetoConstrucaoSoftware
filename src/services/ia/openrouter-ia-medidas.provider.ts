@@ -47,7 +47,9 @@ export class OpenRouterIaMedidasProvider implements IaMedidasProvider {
     return this.config.model;
   }
 
-  async interpretar(textoLivre: string): Promise<InterpretacaoMedidasResultado> {
+  async interpretar(
+    textoLivre: string,
+  ): Promise<InterpretacaoMedidasResultado> {
     const texto = textoLivre?.trim();
     if (!texto) {
       throw new BadRequestException({
@@ -127,7 +129,8 @@ export class OpenRouterIaMedidasProvider implements IaMedidasProvider {
         throw new ServiceUnavailableException({
           motivo:
             'Serviço de IA indisponível (falha ou tempo de resposta excedido)',
-          orientacao: 'Utilize a aba Cálculo Manual enquanto a IA estiver indisponível',
+          orientacao:
+            'Utilize a aba Cálculo Manual enquanto a IA estiver indisponível',
           detalheHttp: response.status,
         });
       }
@@ -139,7 +142,8 @@ export class OpenRouterIaMedidasProvider implements IaMedidasProvider {
       if (!content) {
         throw new ServiceUnavailableException({
           motivo: 'Serviço de IA retornou resposta vazia',
-          orientacao: 'Utilize a aba Cálculo Manual enquanto a IA estiver indisponível',
+          orientacao:
+            'Utilize a aba Cálculo Manual enquanto a IA estiver indisponível',
         });
       }
       return content;
@@ -157,7 +161,8 @@ export class OpenRouterIaMedidasProvider implements IaMedidasProvider {
       throw new ServiceUnavailableException({
         motivo:
           'Serviço de IA indisponível (indisponibilidade, falha ou tempo de resposta excedido)',
-        orientacao: 'Utilize a aba Cálculo Manual enquanto a IA estiver indisponível',
+        orientacao:
+          'Utilize a aba Cálculo Manual enquanto a IA estiver indisponível',
       });
     } finally {
       clearTimeout(timer);
@@ -207,9 +212,7 @@ export class OpenRouterIaMedidasProvider implements IaMedidasProvider {
     }
   }
 
-  private mapearComodos(
-    bruto: OpenRouterComodoJson[],
-  ): ComodoIdentificado[] {
+  private mapearComodos(bruto: OpenRouterComodoJson[]): ComodoIdentificado[] {
     const comodos: ComodoIdentificado[] = [];
     for (const item of bruto) {
       const largura = Number(
