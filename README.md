@@ -5,13 +5,13 @@ Monorepo do sistema administrativo **Art Decor — Forro PVC e Drywall** (ForrOS
 | Pacote | Caminho | Descrição |
 |---|---|---|
 | `@art-decor/api` | `apps/api` | API NestJS (casos de uso CU01–CU07) |
-| `@art-decor/web` | `apps/web` | Frontend Angular (a partir da Fase 2) |
+| `@art-decor/web` | `apps/web` | Frontend Angular (administrativo) |
 
 ## Pré-requisitos
 
 - Node.js 18+ (recomendado 22 LTS)
 - [pnpm](https://pnpm.io/) 10+
-- PostgreSQL acessível via `DATABASE_URL`
+- PostgreSQL acessível via `DATABASE_URL` (para a API)
 
 ## Instalação
 
@@ -27,15 +27,21 @@ Copie o ambiente da API:
 cp apps/api/.env.example apps/api/.env
 ```
 
-Ajuste `DATABASE_URL` (e, se quiser, `OPENROUTER_API_KEY` / `JWT_SECRET`) em `apps/api/.env`.
+Ajuste `DATABASE_URL`, `WEB_ORIGIN` (padrão `http://localhost:4200`) e, se quiser, OpenRouter / `JWT_SECRET` em `apps/api/.env`.
 
 ## Desenvolvimento
 
-Sobe todos os apps com script `dev` (hoje só a API):
+Sobe API e web juntos:
 
 ```bash
 pnpm dev
 ```
+
+- Web: http://localhost:4200  
+- API: http://localhost:3000  
+- Swagger: http://localhost:3000/api  
+
+No desenvolvimento, o Angular chama a API via proxy `/backend` → `http://localhost:3000`.
 
 Só a API:
 
@@ -43,10 +49,11 @@ Só a API:
 pnpm --filter @art-decor/api dev
 ```
 
-Com a API no ar:
+Só o frontend:
 
-- Aplicação: http://localhost:3000
-- Swagger: http://localhost:3000/api
+```bash
+pnpm --filter @art-decor/web dev
+```
 
 ## Build, lint e testes
 
@@ -55,13 +62,6 @@ pnpm build
 pnpm lint
 pnpm test
 pnpm test:e2e
-```
-
-Somente a API:
-
-```bash
-pnpm --filter @art-decor/api test
-pnpm --filter @art-decor/api build
 ```
 
 ## API — visão geral
@@ -105,17 +105,13 @@ Ao iniciar, se não houver usuários, a API cria:
 
 No Swagger: `POST /auth/login` → **Authorize** com o `accessToken`.
 
-### Regras de autenticação
-
-- Senha comparada com hash (nunca texto puro)
-- Mensagem genérica: `E-mail ou Senha inválidos`
-- Após **5** tentativas incorretas → bloqueio de **15 minutos**
-- Funções: `Administrador`, `Vendas`, `Instalacao`
-- Situações: `Ativo`, `Inativo`
-
 ### Assistente de medidas (CU05)
 
-Sem `OPENROUTER_API_KEY`, a API usa o interpretador heurístico local. Com a chave, usa OpenRouter (`OPENROUTER_MODEL`, `OPENROUTER_BASE_URL`, `OPENROUTER_TIMEOUT_MS`).
+Sem `OPENROUTER_API_KEY`, a API usa o interpretador heurístico local. Com a chave, usa OpenRouter. Diagnóstico sem Postgres:
+
+```bash
+pnpm --filter @art-decor/api exec node scripts/probe-openrouter-medidas.mjs
+```
 
 ## Estrutura
 
@@ -123,9 +119,9 @@ Sem `OPENROUTER_API_KEY`, a API usa o interpretador heurístico local. Com a cha
 /
 ├── apps/
 │   ├── api/          # NestJS
-│   └── web/          # Angular (Fase 2)
+│   └── web/          # Angular
 ├── docs/
-├── package.json      # workspace + turbo
+├── package.json
 ├── pnpm-workspace.yaml
 └── turbo.json
 ```

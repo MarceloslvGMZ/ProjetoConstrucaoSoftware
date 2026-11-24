@@ -1,7 +1,7 @@
 {
   "typescript.tsdk": "node_modules/typescript/lib",
   "typescript.enablePromptUseWorkspaceTsdk": true,
-  "eslint.workingDirectories": ["apps/api"],
+  "eslint.workingDirectories": ["apps/api", "apps/web"],
   "eslint.enable": true,
   "eslint.validate": ["javascript", "typescript"],
   "editor.codeActionsOnSave": {

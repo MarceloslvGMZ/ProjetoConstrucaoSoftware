@@ -1,0 +1,27 @@
+.placeholder {
+  min-height: 100vh;
+  padding: 2rem 1.5rem 3rem;
+  background: var(--color-bg);
+}
+
+.placeholder__header {
+  max-width: 40rem;
+  padding: 1.75rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+}
+
+.placeholder__eyebrow {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.placeholder__description {
+  margin: 0.75rem 0 0;
+  color: var(--color-text-muted);
+}

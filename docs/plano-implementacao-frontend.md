@@ -314,7 +314,7 @@ Critério: `pnpm test` executa API e web. Os fluxos acima passam. A verificaçã
 | Fase | Ajuste |
 |---|---|
 | 1 | Nenhum de comportamento. Só mudança de pasta, nome do pacote e scripts. `JWT_SECRET` documentado em `apps/api/.env.example`. Variáveis OpenRouter (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_BASE_URL`, `OPENROUTER_TIMEOUT_MS`) já existiam e permanecem opcionais — sem chave, o interpretador heurístico local continua ativo. |
-| 2 | CORS por `WEB_ORIGIN` (placeholder já no `.env.example`). |
+| 2 | CORS por `WEB_ORIGIN` (habilitado em `main.ts`; padrão `http://localhost:4200`). |
 | 8 | Endpoint de pré-visualização sem persistir, somente se a estimativa ao vivo for confirmada. |
 | 11 | `GET` de indicadores com a regra de cada métrica documentada no Swagger. |
 
