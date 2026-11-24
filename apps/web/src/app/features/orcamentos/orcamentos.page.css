@@ -45,16 +45,6 @@
   font-size: 0.85rem;
 }
 
-.filter input,
-.filter select {
-  font-weight: 400;
-  min-height: 2.75rem;
-  padding: 0.65rem 0.85rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: #f6f6f6;
-}
-
 .results__count {
   display: inline-flex;
   align-items: center;
