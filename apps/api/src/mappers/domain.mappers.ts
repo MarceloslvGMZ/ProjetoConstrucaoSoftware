@@ -289,7 +289,9 @@ export function itemCalculoToEntity(
   return e;
 }
 
-export function itemCalculoToModel(e: ItemCalculoEntity): ItemMaterialCalculado {
+export function itemCalculoToModel(
+  e: ItemCalculoEntity,
+): ItemMaterialCalculado {
   return new ItemMaterialCalculado({
     produtoId: e.produtoId,
     produtoCodigo: e.produtoCodigo,

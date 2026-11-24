@@ -1,0 +1,195 @@
+<section class="page">
+  <app-page-header
+    title="Agenda"
+    description="Agende instalações a partir de orçamentos aprovados."
+  >
+    <app-button type="button" (clicked)="abrirNovo()">Novo agendamento</app-button>
+  </app-page-header>
+
+  @if (erro(); as e) {
+    <app-alert tone="attention" title="Falha ao carregar">
+      {{ e }}
+      <app-button type="button" variant="secondary" (clicked)="carregar()">
+        Tentar novamente
+      </app-button>
+    </app-alert>
+  }
+
+  <section class="agenda-toolbar">
+    <div class="mes-nav">
+      <app-button type="button" variant="ghost" (clicked)="mesAnterior()">‹</app-button>
+      <strong class="mes-label">{{ mesLabel() }}</strong>
+      <app-button type="button" variant="ghost" (clicked)="mesProximo()">›</app-button>
+    </div>
+    <div class="dia-filtro">
+      <label>
+        Dia
+        <input
+          type="date"
+          [value]="diaSelecionado() ?? ''"
+          (change)="selecionarDia($any($event.target).value)"
+        />
+      </label>
+      @if (diaSelecionado()) {
+        <app-button type="button" variant="ghost" (clicked)="selecionarDia('')">
+          Limpar dia
+        </app-button>
+      }
+    </div>
+  </section>
+
+  @if (carregando()) {
+    <app-loading-state label="Carregando agenda…" />
+  } @else if (lista().length === 0) {
+    <app-empty-state
+      kind="empty"
+      title="Nenhum agendamento"
+      description="Crie um agendamento a partir de um orçamento aprovado."
+    >
+      <app-button type="button" (clicked)="abrirNovo()">Novo agendamento</app-button>
+    </app-empty-state>
+  } @else {
+    <div class="table-scroll table-desktop">
+      <table class="data-table">
+        <caption class="sr-only">Agendamentos do período</caption>
+        <thead>
+          <tr>
+            <th>Início</th>
+            <th>Cliente</th>
+            <th>Serviço</th>
+            <th>Valor</th>
+            <th>Situação</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (a of lista(); track a.id) {
+            <tr>
+              <td>{{ dt(a.dataInicio) }}</td>
+              <td>
+                <strong>{{ a.clienteNome }}</strong>
+                <div class="muted">#{{ a.numeroOrcamento }} · {{ a.clienteTelefone }}</div>
+                <div class="muted">{{ a.enderecoObra }}</div>
+              </td>
+              <td>
+                <strong>{{ a.tipoServico }}</strong>
+                <div class="muted">{{ a.descricaoServico }}</div>
+              </td>
+              <td>{{ money(a.valorAcordado) }}</td>
+              <td>
+                <app-status-badge [label]="a.situacao" [tone]="tone(a.situacao)" />
+              </td>
+              <td class="actions">
+                <app-button type="button" variant="secondary" (clicked)="abrirEditar(a)">
+                  Editar
+                </app-button>
+                <app-button
+                  type="button"
+                  variant="destructive"
+                  (clicked)="excluirId.set(a.id)"
+                >
+                  Excluir
+                </app-button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="card-list">
+      @for (a of lista(); track a.id) {
+        <article class="card">
+          <h2>{{ a.clienteNome }}</h2>
+          <p class="muted">{{ dt(a.dataInicio) }} · #{{ a.numeroOrcamento }}</p>
+          <p>{{ a.tipoServico }}</p>
+          <p class="muted">{{ a.enderecoObra }}</p>
+          <p>{{ money(a.valorAcordado) }}</p>
+          <app-status-badge [label]="a.situacao" [tone]="tone(a.situacao)" />
+          <div class="actions">
+            <app-button type="button" variant="secondary" (clicked)="abrirEditar(a)">
+              Editar
+            </app-button>
+            <app-button
+              type="button"
+              variant="destructive"
+              (clicked)="excluirId.set(a.id)"
+            >
+              Excluir
+            </app-button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>
+
+<app-dialog
+  [open]="dialogAberto()"
+  [title]="editando() ? 'Editar agendamento' : 'Novo agendamento'"
+  (closed)="dialogAberto.set(false)"
+>
+  @if (erroForm(); as e) {
+    <app-alert tone="attention">{{ e }}</app-alert>
+  }
+  <form class="form" [formGroup]="form" (ngSubmit)="salvar()">
+    @if (!editando()) {
+      <app-form-field label="Orçamento aprovado" forId="ag-orc">
+        <select
+          id="ag-orc"
+          formControlName="orcamentoId"
+          (change)="onOrcamentoChange($any($event.target).value)"
+        >
+          <option value="">Selecione…</option>
+          @for (o of aprovados(); track o.id) {
+            <option [value]="o.id">
+              #{{ o.numero }} — {{ o.cliente.nome }} ({{ money(o.valorTotal) }})
+            </option>
+          }
+        </select>
+      </app-form-field>
+
+      @if (orcamentoEscolhido(); as o) {
+        <div class="resumo">
+          <p><strong>{{ o.cliente.nome }}</strong> · {{ o.cliente.telefone }}</p>
+          <p>{{ o.cliente.enderecoObra }}</p>
+          <p>{{ o.tipoServico }} · {{ money(o.valorTotal) }}</p>
+        </div>
+      }
+    }
+
+    <app-form-field label="Data e hora de início" forId="ag-inicio">
+      <input id="ag-inicio" type="datetime-local" formControlName="dataInicio" />
+    </app-form-field>
+
+    <app-form-field label="Descrição do serviço" forId="ag-desc">
+      <textarea id="ag-desc" formControlName="descricaoServico" rows="3"></textarea>
+    </app-form-field>
+
+    @if (editando()) {
+      <app-form-field label="Situação" forId="ag-sit">
+        <select id="ag-sit" formControlName="situacao">
+          @for (s of situacoes; track s) {
+            <option [value]="s">{{ s }}</option>
+          }
+        </select>
+      </app-form-field>
+    }
+
+    <div dialogActions>
+      <app-button type="button" variant="secondary" (clicked)="dialogAberto.set(false)">
+        Cancelar
+      </app-button>
+      <app-button type="submit" [loading]="salvando()">Salvar</app-button>
+    </div>
+  </form>
+</app-dialog>
+
+<app-confirm-dialog
+  [open]="!!excluirId()"
+  title="Excluir agendamento"
+  message="Esta ação não pode ser desfeita. Confirma a exclusão?"
+  confirmLabel="Excluir"
+  [destructive]="true"
+  (confirmed)="confirmarExcluir()"
+  (cancelled)="excluirId.set(null)"
+/>

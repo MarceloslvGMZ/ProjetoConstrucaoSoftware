@@ -1,0 +1,14 @@
+.page { padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
+.filters { align-items: end; }
+.filter { display: flex; flex-direction: column; gap: 0.35rem; font-weight: 600; font-size: 0.9rem; }
+.filter input, .filter select {
+  font-weight: 400; padding: 0.65rem 0.8rem; border: 1px solid var(--color-border);
+  border-radius: var(--radius-control); background: var(--color-surface);
+}
+.actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.muted { color: var(--color-text-muted); }
+.card {
+  padding: 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-panel);
+  background: var(--color-surface); display: flex; flex-direction: column; gap: 0.4rem;
+}
+.card h2 { margin: 0; font-family: var(--font-display); font-size: 1.05rem; }

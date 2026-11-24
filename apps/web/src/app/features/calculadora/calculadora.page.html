@@ -1,0 +1,147 @@
+<section class="page">
+  <app-page-header
+    title="Calculadora"
+    description="Estime materiais a partir de medidas ou texto do cliente."
+  />
+
+  <div class="tabs">
+    <app-button
+      type="button"
+      [variant]="modo() === 'manual' ? 'primary' : 'secondary'"
+      (clicked)="modo.set('manual')"
+    >
+      Cálculo manual
+    </app-button>
+    <app-button
+      type="button"
+      [variant]="modo() === 'texto' ? 'primary' : 'secondary'"
+      (clicked)="modo.set('texto')"
+    >
+      Medidas em texto
+    </app-button>
+  </div>
+
+  @if (erro(); as e) {
+    <app-alert tone="attention">{{ e }}</app-alert>
+  }
+
+  <div class="layout">
+    <app-panel [title]="modo() === 'manual' ? 'Medidas' : 'Texto do cliente'">
+      @if (modo() === 'manual') {
+        <form class="form" [formGroup]="formManual" (ngSubmit)="calcularManual()">
+          <div class="grid-2">
+            <app-form-field label="Largura (m)" forId="largura">
+              <input id="largura" type="number" min="0.01" step="0.01" formControlName="larguraM" />
+            </app-form-field>
+            <app-form-field label="Comprimento (m)" forId="comp">
+              <input id="comp" type="number" min="0.01" step="0.01" formControlName="comprimentoM" />
+            </app-form-field>
+          </div>
+          <p class="hint">
+            Conferência local de área:
+            {{ areaLocal() === null ? '—' : areaLocal() + ' m²' }}
+            (largura × comprimento; materiais vêm da API)
+          </p>
+          <app-form-field label="Ambiente (opcional)" forId="amb">
+            <input id="amb" formControlName="nomeAmbiente" />
+          </app-form-field>
+          <app-form-field label="Acabamento" forId="acab">
+            <select id="acab" formControlName="tipoAcabamento" (change)="resultado() && recalcular()">
+              @for (t of opcoes()?.tiposAcabamento ?? []; track t) {
+                <option [value]="t">{{ t }}</option>
+              }
+            </select>
+          </app-form-field>
+          <app-form-field label="Margem de perda (%)" forId="margem">
+            <select id="margem" formControlName="margemPerdaPercentual" (change)="resultado() && recalcular()">
+              @for (m of opcoes()?.margensPerdaPercentual ?? [5, 10, 15]; track m) {
+                <option [value]="m">{{ m }}%</option>
+              }
+            </select>
+          </app-form-field>
+          <app-button type="submit" [loading]="calculando()">Calcular</app-button>
+        </form>
+      } @else {
+        <form class="form" [formGroup]="formTexto" (ngSubmit)="interpretar()">
+          <app-form-field
+            label="Mensagem / medidas"
+            forId="texto"
+            help='Ex.: "3 cômodos com 35m² e 2 de 5x7, PVC branco"'
+          >
+            <textarea id="texto" rows="5" formControlName="textoLivre"></textarea>
+          </app-form-field>
+          <app-form-field label="Acabamento" forId="acab2">
+            <select id="acab2" formControlName="tipoAcabamento">
+              <option value="">Inferir do texto</option>
+              @for (t of opcoes()?.tiposAcabamento ?? []; track t) {
+                <option [value]="t">{{ t }}</option>
+              }
+            </select>
+          </app-form-field>
+          <app-form-field label="Margem de perda (%)" forId="margem2">
+            <select id="margem2" formControlName="margemPerdaPercentual">
+              @for (m of opcoes()?.margensPerdaPercentual ?? [5, 10, 15]; track m) {
+                <option [value]="m">{{ m }}%</option>
+              }
+            </select>
+          </app-form-field>
+          <app-button type="submit" [loading]="calculando()">Interpretar</app-button>
+        </form>
+      }
+    </app-panel>
+
+    <app-panel title="Estimativa">
+      @if (calculando()) {
+        <app-loading-state label="Calculando…" />
+      } @else if (resultado(); as r) {
+        <p><strong>Área total:</strong> {{ r.areaTotalM2 }} m² · {{ r.quantidadeComodos }} ambiente(s)</p>
+        <p><strong>Acabamento:</strong> {{ r.tipoAcabamento }} · perda {{ r.margemPerdaPercentual }}%</p>
+
+        @if (r.comodos.length) {
+          <h3>Cômodos</h3>
+          <ul>
+            @for (c of r.comodos; track $index) {
+              <li>
+                {{ c.nome }}: {{ c.larguraM }}×{{ c.comprimentoM }} m
+                ({{ c.areaM2 }} m²)
+                @if (c.dimensoesInferidas) {
+                  <span class="muted"> — dimensões aproximadas</span>
+                }
+              </li>
+            }
+          </ul>
+        }
+
+        <h3>Materiais</h3>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Qtd</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (i of r.itens; track i.produtoCodigo) {
+                <tr>
+                  <td>{{ i.descricao }}</td>
+                  <td>{{ i.quantidade }} {{ i.unidade }}</td>
+                  <td>{{ money(i.valorTotal) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <p><strong>Materiais:</strong> {{ money(r.valorMateriais) }}</p>
+        <p><strong>Mão de obra est.:</strong> {{ money(r.valorInstalacaoEstimada) }}</p>
+        <p class="total"><strong>Total estimado:</strong> {{ money(r.valorEstimadoTotal) }}</p>
+
+        <app-button type="button" (clicked)="gerarOrcamento()">Gerar orçamento</app-button>
+      } @else {
+        <p class="muted">Informe as medidas e calcule para ver a estimativa.</p>
+      }
+    </app-panel>
+  </div>
+</section>

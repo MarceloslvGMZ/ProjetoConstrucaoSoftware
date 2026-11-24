@@ -1,0 +1,287 @@
+<section class="page">
+  <app-page-header title="Estoque" description="Saldos e movimentações de materiais.">
+    <app-button type="button" (clicked)="abrir('entrada')">Entrada</app-button>
+    <app-button type="button" variant="secondary" (clicked)="abrir('saida')">Saída</app-button>
+    <app-button type="button" variant="secondary" (clicked)="abrir('ajuste')">Ajuste</app-button>
+    <app-button type="button" variant="ghost" (clicked)="abrir('historico')">Histórico</app-button>
+  </app-page-header>
+
+  @if (totalBaixo() > 0) {
+    <app-alert tone="attention" title="Estoque baixo">
+      {{ totalBaixo() }} produto(s) abaixo do nível recomendado.
+      <app-button type="button" variant="secondary" (clicked)="filtrarBaixo()">Ver produtos</app-button>
+    </app-alert>
+  }
+
+  <div class="toolbar">
+    <input
+      type="search"
+      placeholder="Buscar por nome"
+      [value]="nome()"
+      (input)="nome.set($any($event.target).value)"
+    />
+    <app-button type="button" (clicked)="carregar()">Buscar</app-button>
+    <app-button
+      type="button"
+      variant="secondary"
+      (clicked)="soBaixo.set(false); nome.set(''); carregar()"
+    >
+      Limpar
+    </app-button>
+  </div>
+
+  @if (erro(); as e) {
+    <app-alert tone="attention">{{ e }}</app-alert>
+  }
+
+  @if (carregando()) {
+    <app-loading-state />
+  } @else if (itens().length === 0) {
+    <app-empty-state [kind]="nome() || soBaixo() ? 'filtered' : 'empty'" />
+  } @else {
+    <div class="table-scroll table-desktop">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Produto</th>
+            <th>Categoria</th>
+            <th>Saldo</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of itens(); track item.produtoId) {
+            <tr>
+              <td>
+                <strong>{{ item.nome }}</strong>
+                <div class="muted">{{ item.codigo }}</div>
+              </td>
+              <td>{{ item.categoria }}</td>
+              <td>{{ item.quantidadeAtual }} {{ item.unidadeMedida }}</td>
+              <td>
+                <app-status-badge
+                  [label]="item.statusEstoque"
+                  [tone]="tone(item.statusEstoque)"
+                />
+              </td>
+              <td class="actions">
+                <app-button type="button" variant="ghost" (clicked)="abrir('entrada', item)">Entrada</app-button>
+                <app-button type="button" variant="ghost" (clicked)="abrir('saida', item)">Saída</app-button>
+                <app-button type="button" variant="ghost" (clicked)="abrir('ajuste', item)">Ajuste</app-button>
+                <app-button type="button" variant="ghost" (clicked)="abrir('historico', item)">Histórico</app-button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="card-list">
+      @for (item of itens(); track item.produtoId) {
+        <article class="card">
+          <h2>{{ item.nome }}</h2>
+          <p class="muted">{{ item.codigo }} · {{ item.categoria }}</p>
+          <p>{{ item.quantidadeAtual }} {{ item.unidadeMedida }}</p>
+          <app-status-badge [label]="item.statusEstoque" [tone]="tone(item.statusEstoque)" />
+          <div class="actions">
+            <app-button type="button" variant="ghost" (clicked)="abrir('entrada', item)">Entrada</app-button>
+            <app-button type="button" variant="ghost" (clicked)="abrir('saida', item)">Saída</app-button>
+            <app-button type="button" variant="ghost" (clicked)="abrir('ajuste', item)">Ajuste</app-button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>
+
+<!-- Entrada -->
+<app-dialog [open]="dialog() === 'entrada'" title="Registrar entrada" (closed)="dialog.set(null)">
+  @if (erroForm(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
+  <form class="form" [formGroup]="formEntrada" (ngSubmit)="salvarEntrada()">
+    <app-form-field label="Produto" forId="ent-prod">
+      <select id="ent-prod" formControlName="produtoId">
+        <option value="">Selecione</option>
+        @for (p of ativos(); track p.id) {
+          <option [value]="p.id">{{ p.nome }} ({{ p.codigo }})</option>
+        }
+      </select>
+    </app-form-field>
+    <app-form-field label="Quantidade" forId="ent-qtd">
+      <input id="ent-qtd" type="number" min="0.0001" step="any" formControlName="quantidade" />
+    </app-form-field>
+    <app-form-field label="Motivo" forId="ent-mot">
+      <select id="ent-mot" formControlName="motivo">
+        <option value="Reposicao">Reposicao</option>
+        <option value="Compra">Compra</option>
+      </select>
+    </app-form-field>
+    <app-form-field label="Data" forId="ent-data">
+      <input id="ent-data" type="date" formControlName="data" />
+    </app-form-field>
+    <app-form-field label="Observação" forId="ent-obs">
+      <textarea id="ent-obs" rows="2" formControlName="observacao"></textarea>
+    </app-form-field>
+    <div dialogActions>
+      <app-button type="button" variant="secondary" (clicked)="dialog.set(null)">Cancelar</app-button>
+      <app-button type="submit" [loading]="salvando()">Registrar</app-button>
+    </div>
+  </form>
+</app-dialog>
+
+<!-- Saída -->
+<app-dialog [open]="dialog() === 'saida'" title="Registrar saída" (closed)="dialog.set(null)">
+  @if (erroForm(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
+  <form class="form" [formGroup]="formSaida" (ngSubmit)="salvarSaida()">
+    <app-form-field label="Produto" forId="sai-prod">
+      <select id="sai-prod" formControlName="produtoId">
+        <option value="">Selecione</option>
+        @for (item of itens(); track item.produtoId) {
+          <option [value]="item.produtoId">{{ item.nome }} ({{ item.codigo }})</option>
+        }
+      </select>
+    </app-form-field>
+    <p class="muted">Saldo disponível: {{ saldoSaida() }}</p>
+    <app-form-field label="Quantidade" forId="sai-qtd">
+      <input
+        id="sai-qtd"
+        type="number"
+        min="0.0001"
+        step="any"
+        formControlName="quantidade"
+        [attr.max]="saldoSaida()"
+      />
+    </app-form-field>
+    <app-form-field label="Motivo" forId="sai-mot">
+      <select id="sai-mot" formControlName="motivo">
+        <option value="Uso">Uso</option>
+        <option value="Consumo">Consumo</option>
+      </select>
+    </app-form-field>
+    <app-form-field label="Data" forId="sai-data">
+      <input id="sai-data" type="date" formControlName="data" />
+    </app-form-field>
+    <app-form-field label="Observação" forId="sai-obs">
+      <textarea id="sai-obs" rows="2" formControlName="observacao"></textarea>
+    </app-form-field>
+    <div dialogActions>
+      <app-button type="button" variant="secondary" (clicked)="dialog.set(null)">Cancelar</app-button>
+      <app-button
+        type="submit"
+        [loading]="salvando()"
+        [disabled]="formSaida.controls.quantidade.value > saldoSaida()"
+      >
+        Registrar
+      </app-button>
+    </div>
+  </form>
+</app-dialog>
+
+<!-- Ajuste -->
+<app-dialog [open]="dialog() === 'ajuste'" title="Registrar ajuste" (closed)="dialog.set(null)">
+  @if (erroForm(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
+  <form class="form" [formGroup]="formAjuste" (ngSubmit)="salvarAjuste()">
+    <app-form-field label="Produto" forId="aj-prod">
+      <select id="aj-prod" formControlName="produtoId">
+        <option value="">Selecione</option>
+        @for (item of itens(); track item.produtoId) {
+          <option [value]="item.produtoId">{{ item.nome }}</option>
+        }
+      </select>
+    </app-form-field>
+    <app-form-field label="Tipo" forId="aj-tipo">
+      <select id="aj-tipo" formControlName="tipoAjuste">
+        <option value="Acrescentar">Acrescentar</option>
+        <option value="Reduzir">Reduzir</option>
+      </select>
+    </app-form-field>
+    <app-form-field label="Quantidade" forId="aj-qtd">
+      <input id="aj-qtd" type="number" min="0.0001" step="any" formControlName="quantidade" />
+    </app-form-field>
+    <app-form-field label="Justificativa" forId="aj-just">
+      <textarea id="aj-just" rows="2" formControlName="justificativa"></textarea>
+    </app-form-field>
+    <app-form-field label="Data" forId="aj-data">
+      <input id="aj-data" type="date" formControlName="data" />
+    </app-form-field>
+    <app-form-field label="Observação" forId="aj-obs">
+      <textarea id="aj-obs" rows="2" formControlName="observacao"></textarea>
+    </app-form-field>
+    <div dialogActions>
+      <app-button type="button" variant="secondary" (clicked)="dialog.set(null)">Cancelar</app-button>
+      <app-button type="submit" [loading]="salvando()">Registrar</app-button>
+    </div>
+  </form>
+</app-dialog>
+
+<!-- Histórico -->
+<app-dialog [open]="dialog() === 'historico'" title="Histórico de movimentações" (closed)="dialog.set(null)">
+  @if (erroForm(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
+  <form class="form filters" [formGroup]="histFiltro" (ngSubmit)="carregarHistorico()">
+    <app-form-field label="Produto" forId="hi-prod">
+      <select id="hi-prod" formControlName="produtoId">
+        <option value="">Todos</option>
+        @for (item of itens(); track item.produtoId) {
+          <option [value]="item.produtoId">{{ item.nome }}</option>
+        }
+      </select>
+    </app-form-field>
+    <app-form-field label="Tipo" forId="hi-tipo">
+      <select id="hi-tipo" formControlName="tipo">
+        <option value="">Todos</option>
+        <option value="Entrada">Entrada</option>
+        <option value="Saida">Saída</option>
+        <option value="Ajuste">Ajuste</option>
+      </select>
+    </app-form-field>
+    <app-form-field label="De" forId="hi-de">
+      <input id="hi-de" type="date" formControlName="periodoInicial" />
+    </app-form-field>
+    <app-form-field label="Até" forId="hi-ate">
+      <input id="hi-ate" type="date" formControlName="periodoFinal" />
+    </app-form-field>
+    <div class="actions">
+      <app-button type="submit">Filtrar</app-button>
+      <app-button
+        type="button"
+        variant="secondary"
+        (clicked)="histFiltro.reset({produtoId:'',tipo:'',periodoInicial:'',periodoFinal:''}); carregarHistorico()"
+      >
+        Limpar
+      </app-button>
+    </div>
+  </form>
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>ID</th>
+          <th>Produto</th>
+          <th>Tipo</th>
+          <th>Motivo</th>
+          <th>Qtd</th>
+          <th>Saldo após</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (m of movs(); track m.id) {
+          <tr>
+            <td>{{ fmtDate(m.data) }}</td>
+            <td>{{ m.codigo }}</td>
+            <td>{{ m.produtoNome }}</td>
+            <td>{{ m.tipo }}</td>
+            <td>{{ m.motivo || m.justificativa || '—' }}</td>
+            <td>{{ m.tipo === 'Saida' || m.tipoAjuste === 'Reduzir' ? '-' : '+' }}{{ m.quantidade }}</td>
+            <td>{{ m.saldoPosterior }}</td>
+            <td>
+              <app-button type="button" variant="ghost" (clicked)="ajustarDeHistorico(m)">
+                Ajustar
+              </app-button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</app-dialog>

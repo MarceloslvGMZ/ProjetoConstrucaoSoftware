@@ -1,0 +1,100 @@
+<section class="page">
+  <app-page-header title="Orçamentos" description="Propostas comerciais e acompanhamento.">
+    <a routerLink="/orcamentos/novo">
+      <app-button type="button">Novo orçamento</app-button>
+    </a>
+  </app-page-header>
+
+  <app-alert tone="info" title="Indicadores">
+    Os indicadores consolidados ficam na Visão geral. Aqui você filtra e gerencia as propostas.
+  </app-alert>
+
+  <div class="filters grid-2">
+    <label class="filter">Número
+      <input type="number" [(ngModel)]="numero" name="numero" />
+    </label>
+    <label class="filter">Cliente
+      <input type="text" [(ngModel)]="cliente" name="cliente" />
+    </label>
+    <label class="filter">Período inicial
+      <input type="date" [(ngModel)]="periodoInicial" name="pi" />
+    </label>
+    <label class="filter">Período final
+      <input type="date" [(ngModel)]="periodoFinal" name="pf" />
+    </label>
+    <label class="filter">Situação
+      <select [(ngModel)]="situacao" name="sit">
+        <option value="">Todas</option>
+        @for (s of situacoes; track s) {
+          <option [value]="s">{{ s }}</option>
+        }
+      </select>
+    </label>
+    <div class="actions">
+      <app-button type="button" (clicked)="carregar()">Filtrar</app-button>
+      <app-button type="button" variant="secondary" (clicked)="limpar()">Limpar</app-button>
+    </div>
+  </div>
+
+  @if (erro(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
+
+  @if (carregando()) {
+    <app-loading-state />
+  } @else if (total() === 0) {
+    <app-empty-state kind="empty" />
+  } @else {
+    <div class="table-scroll table-desktop">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Cliente</th>
+            <th>Nº</th>
+            <th>Data</th>
+            <th>Total</th>
+            <th>Situação</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (o of lista(); track o.id) {
+            <tr>
+              <td>{{ o.cliente.nome }}</td>
+              <td>{{ o.numero }}</td>
+              <td>{{ date(o.criadoEm) }}</td>
+              <td>{{ money(o.valorTotal) }}</td>
+              <td><app-status-badge [label]="o.situacao" [tone]="tone(o.situacao)" /></td>
+              <td class="actions">
+                <app-button type="button" variant="secondary" (clicked)="editar(o.id)">Alterar</app-button>
+                <app-button type="button" variant="destructive" (clicked)="pedirExcluir(o.id)">Excluir</app-button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="card-list">
+      @for (o of lista(); track o.id) {
+        <article class="card">
+          <h2>{{ o.cliente.nome }}</h2>
+          <p class="muted">Nº {{ o.numero }} · {{ date(o.criadoEm) }}</p>
+          <p>{{ money(o.valorTotal) }}</p>
+          <app-status-badge [label]="o.situacao" [tone]="tone(o.situacao)" />
+          <div class="actions">
+            <app-button type="button" variant="secondary" (clicked)="editar(o.id)">Alterar</app-button>
+            <app-button type="button" variant="destructive" (clicked)="pedirExcluir(o.id)">Excluir</app-button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>
+
+<app-confirm-dialog
+  [open]="!!excluirId()"
+  title="Excluir orçamento"
+  message="Somente rascunhos podem ser excluídos. Confirma a exclusão?"
+  confirmLabel="Excluir"
+  [destructive]="true"
+  (confirmed)="confirmarExcluir()"
+  (cancelled)="excluirId.set(null)"
+/>

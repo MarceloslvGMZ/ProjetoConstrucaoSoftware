@@ -148,9 +148,10 @@ describe('OpenRouterIaMedidasProvider', () => {
     );
 
     expect(resultado.comodos).toHaveLength(7);
-    expect(
-      resultado.comodos.reduce((acc, c) => acc + c.areaM2, 0),
-    ).toBeCloseTo(455, 4);
+    expect(resultado.comodos.reduce((acc, c) => acc + c.areaM2, 0)).toBeCloseTo(
+      455,
+      4,
+    );
     expect(resultado.comodos.every((c) => c.dimensoesInferidas)).toBe(true);
   });
 });

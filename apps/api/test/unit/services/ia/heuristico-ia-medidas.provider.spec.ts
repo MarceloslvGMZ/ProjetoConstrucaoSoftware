@@ -8,9 +8,10 @@ describe('HeuristicoIaMedidasProvider', () => {
       '2 cômodos de 3x3 e outro de 7x9, PVC branco',
     );
     expect(resultado.comodos).toHaveLength(3);
-    expect(
-      resultado.comodos.reduce((acc, c) => acc + c.areaM2, 0),
-    ).toBeCloseTo(81, 4);
+    expect(resultado.comodos.reduce((acc, c) => acc + c.areaM2, 0)).toBeCloseTo(
+      81,
+      4,
+    );
     expect(resultado.tipoAcabamentoInferido).toBe('PVC Branco');
   });
 
@@ -20,9 +21,10 @@ describe('HeuristicoIaMedidasProvider', () => {
     );
 
     expect(resultado.comodos).toHaveLength(7);
-    expect(
-      resultado.comodos.reduce((acc, c) => acc + c.areaM2, 0),
-    ).toBeCloseTo(455, 4);
+    expect(resultado.comodos.reduce((acc, c) => acc + c.areaM2, 0)).toBeCloseTo(
+      455,
+      4,
+    );
     expect(resultado.comodos.every((c) => c.dimensoesInferidas)).toBe(true);
   });
 });

@@ -1,0 +1,149 @@
+<section class="page">
+  <app-page-header
+    title="Usuários"
+    description="Gestão de acessos e funções do sistema."
+  >
+    <app-button type="button" (clicked)="abrirCriar()">Novo usuário</app-button>
+  </app-page-header>
+
+  <div class="toolbar">
+    <app-search-field
+      label="Buscar"
+      placeholder="Nome ou função"
+      [value]="filtro()"
+      (valueChange)="onBusca($event)"
+    />
+    <p class="toolbar__count">{{ total() }} resultado(s)</p>
+  </div>
+
+  @if (erroLista(); as erro) {
+    <app-alert tone="attention" title="Falha ao carregar">
+      {{ erro }}
+      <app-button type="button" variant="secondary" (clicked)="carregar()">
+        Tentar novamente
+      </app-button>
+    </app-alert>
+  }
+
+  @if (carregando()) {
+    <app-loading-state label="Carregando usuários…" />
+  } @else if (semRegistros()) {
+    <app-empty-state kind="empty" title="Nenhum usuário cadastrado">
+      <app-button type="button" (clicked)="abrirCriar()">Cadastrar usuário</app-button>
+    </app-empty-state>
+  } @else if (semResultados()) {
+    <app-empty-state kind="filtered" />
+  } @else {
+    <div class="cards">
+      @for (usuario of usuarios(); track usuario.id) {
+        <article class="card">
+          <app-user-avatar [nome]="usuario.nome" />
+          <div class="card__body">
+            <h2 class="card__name">{{ usuario.nome }}</h2>
+            <p class="card__meta">{{ usuario.email }}</p>
+            <p class="card__meta">{{ usuario.funcao }}</p>
+            <app-status-badge
+              [label]="usuario.situacao"
+              [tone]="tone(usuario.situacao)"
+            />
+          </div>
+          <app-button
+            type="button"
+            variant="secondary"
+            (clicked)="abrirEditar(usuario)"
+          >
+            Editar
+          </app-button>
+        </article>
+      }
+    </div>
+  }
+</section>
+
+<app-dialog
+  [open]="dialogAberto()"
+  [title]="editando() ? 'Editar usuário' : 'Novo usuário'"
+  (closed)="fecharDialog()"
+>
+  @if (erroForm(); as erro) {
+    <app-alert tone="attention">{{ erro }}</app-alert>
+  }
+
+  <form class="form" [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+    <app-form-field
+      label="Nome"
+      forId="usuario-nome"
+      [error]="
+        form.controls.nome.touched && form.controls.nome.invalid
+          ? 'Informe o nome.'
+          : undefined
+      "
+    >
+      <input id="usuario-nome" formControlName="nome" autocomplete="name" />
+    </app-form-field>
+
+    @if (!editando()) {
+      <app-form-field
+        label="E-mail"
+        forId="usuario-email"
+        [error]="
+          form.controls.email.touched && form.controls.email.invalid
+            ? 'Informe um e-mail válido.'
+            : undefined
+        "
+      >
+        <input
+          id="usuario-email"
+          type="email"
+          formControlName="email"
+          autocomplete="email"
+        />
+      </app-form-field>
+    }
+
+    <app-form-field
+      [label]="editando() ? 'Nova senha (opcional)' : 'Senha inicial'"
+      forId="usuario-senha"
+      help="Mínimo de 6 caracteres."
+      [error]="
+        form.controls.senha.touched && form.controls.senha.invalid
+          ? 'Senha deve ter no mínimo 6 caracteres.'
+          : undefined
+      "
+    >
+      <input
+        id="usuario-senha"
+        type="password"
+        formControlName="senha"
+        autocomplete="new-password"
+      />
+    </app-form-field>
+
+    <app-form-field label="Função" forId="usuario-funcao">
+      <select id="usuario-funcao" formControlName="funcao">
+        @for (funcao of funcoes; track funcao) {
+          <option [value]="funcao">{{ funcao }}</option>
+        }
+      </select>
+    </app-form-field>
+
+    @if (editando()) {
+      <app-form-field label="Situação" forId="usuario-situacao">
+        <select id="usuario-situacao" formControlName="situacao">
+          @for (situacao of situacoes; track situacao) {
+            <option [value]="situacao">{{ situacao }}</option>
+          }
+        </select>
+      </app-form-field>
+    }
+
+    <div dialogActions>
+      <app-button type="button" variant="secondary" (clicked)="fecharDialog()">
+        Cancelar
+      </app-button>
+      <app-button type="submit" [loading]="salvando()" [disabled]="salvando()">
+        Salvar
+      </app-button>
+    </div>
+  </form>
+</app-dialog>

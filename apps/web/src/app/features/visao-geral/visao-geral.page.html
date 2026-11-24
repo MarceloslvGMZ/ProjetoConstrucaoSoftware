@@ -1,26 +1,115 @@
-@if (avisoPermissao) {
-  <div class="visao-aviso">
+<section class="page">
+  <app-page-header [title]="saudacao()" [description]="dataHoje()" />
+
+  @if (avisoPermissao()) {
     <app-alert tone="attention" title="Acesso restrito">
       Seu perfil não tem permissão para acessar essa área.
     </app-alert>
-  </div>
-}
+  }
 
-<section class="visao-stats grid-2" aria-label="Indicadores (placeholder)">
-  <app-stat-card
-    label="Orçamentos no mês"
-    value="—"
-    period="Aguardando endpoint de indicadores"
-    [loading]="false"
-  />
-  <app-stat-card
-    label="Produtos com estoque baixo"
-    value="—"
-    period="Aguardando endpoint de indicadores"
-  />
+  @if (erro(); as e) {
+    <app-alert tone="attention" title="Não foi possível carregar os indicadores">
+      {{ e }}
+      <app-button type="button" variant="secondary" (clicked)="carregar()">
+        Tentar novamente
+      </app-button>
+    </app-alert>
+  }
+
+  @if (carregando()) {
+    <app-loading-state label="Carregando indicadores…" />
+  } @else if (dados(); as ind) {
+    <section class="stats" aria-label="Indicadores do mês">
+      <app-stat-card
+        label="Orçamentos no mês"
+        [value]="'' + ind.orcamentosNoMes"
+        [period]="periodoLabel()"
+      />
+      <app-stat-card
+        label="Faturamento previsto"
+        [value]="money(ind.faturamentoPrevisto)"
+        [period]="periodoLabel() + ' · aprovados'"
+      />
+      <app-stat-card
+        label="Produtos cadastrados"
+        [value]="'' + ind.produtosCadastrados"
+        period="Catálogo completo"
+      />
+      <app-stat-card
+        label="Estoque baixo"
+        [value]="'' + ind.produtosEstoqueBaixo"
+        period="Produtos ativos abaixo do nível"
+      />
+      <app-stat-card
+        label="Serviços agendados"
+        [value]="'' + ind.servicosAgendadosNoPeriodo"
+        [period]="periodoLabel()"
+      />
+    </section>
+
+    <section class="atalhos" aria-label="Atalhos">
+      <h2 class="section-title">Atalhos</h2>
+      <div class="atalhos__row">
+        <a routerLink="/orcamentos">
+          <app-button type="button" variant="secondary">Ver todos os orçamentos</app-button>
+        </a>
+        <a routerLink="/calculadora">
+          <app-button type="button">Calcular materiais</app-button>
+        </a>
+        <a routerLink="/produtos">
+          <app-button type="button" variant="secondary">Cadastrar produto</app-button>
+        </a>
+        <a routerLink="/agenda">
+          <app-button type="button" variant="secondary">Agendar visita</app-button>
+        </a>
+      </div>
+    </section>
+
+    <section class="recentes" aria-label="Orçamentos recentes">
+      <div class="section-head">
+        <h2 class="section-title">Orçamentos recentes</h2>
+        <a routerLink="/orcamentos">Ver todos</a>
+      </div>
+
+      @if (ind.orcamentosRecentes.length === 0) {
+        <app-empty-state
+          kind="empty"
+          title="Nenhum orçamento neste mês"
+          description="Quando houver propostas no período, elas aparecem aqui."
+        />
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <caption class="sr-only">Até cinco orçamentos mais recentes do mês</caption>
+            <thead>
+              <tr>
+                <th>Nº</th>
+                <th>Cliente</th>
+                <th>Data</th>
+                <th>Total</th>
+                <th>Situação</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (o of ind.orcamentosRecentes; track o.id) {
+                <tr>
+                  <td>{{ o.numero }}</td>
+                  <td>{{ o.clienteNome }}</td>
+                  <td>{{ date(o.criadoEm) }}</td>
+                  <td>{{ money(o.valorTotal) }}</td>
+                  <td>
+                    <app-status-badge [label]="o.situacao" [tone]="tone(o.situacao)" />
+                  </td>
+                  <td>
+                    <a [routerLink]="['/orcamentos', o.id]">Abrir</a>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
 </section>
-
-<app-placeholder-page
-  title="Visão geral"
-  description="Indicadores e atalhos. Os números reais entram na Fase 11, após o contrato de métricas na API."
-/>

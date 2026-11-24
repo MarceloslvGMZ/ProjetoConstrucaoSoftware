@@ -1,0 +1,201 @@
+<section class="page">
+  <app-page-header title="Produtos" description="Catálogo de materiais e acabamentos.">
+    <app-button type="button" (clicked)="abrirCriar()">Novo produto</app-button>
+  </app-page-header>
+
+  <div class="filters grid-2">
+    <label class="filter">
+      <span>Busca</span>
+      <input
+        type="search"
+        [value]="busca()"
+        (input)="busca.set($any($event.target).value)"
+        placeholder="Nome ou código"
+      />
+    </label>
+    <label class="filter">
+      <span>Categoria</span>
+      <select [value]="categoria()" (change)="categoria.set($any($event.target).value)">
+        <option value="">Todas</option>
+        @for (cat of categorias; track cat) {
+          <option [value]="cat">{{ cat }}</option>
+        }
+      </select>
+    </label>
+    <label class="filter">
+      <span>Situação</span>
+      <select [value]="situacao()" (change)="situacao.set($any($event.target).value)">
+        <option value="">Todas</option>
+        @for (s of situacoes; track s) {
+          <option [value]="s">{{ s }}</option>
+        }
+      </select>
+    </label>
+    <div class="filters__actions">
+      <app-button type="button" (clicked)="carregar()">Filtrar</app-button>
+      <app-button type="button" variant="secondary" (clicked)="limparFiltros()">
+        Limpar
+      </app-button>
+    </div>
+  </div>
+
+  @if (erroLista(); as erro) {
+    <app-alert tone="attention" title="Não foi possível carregar">{{ erro }}</app-alert>
+  }
+
+  @if (carregando()) {
+    <app-loading-state />
+  } @else if (total() === 0 && !temFiltro()) {
+    <app-empty-state kind="empty">
+      <app-button type="button" (clicked)="abrirCriar()">Cadastrar produto</app-button>
+    </app-empty-state>
+  } @else if (total() === 0) {
+    <app-empty-state kind="filtered" />
+  } @else {
+    <p class="count">{{ total() }} produto(s)</p>
+    <div class="table-scroll table-desktop">
+      <table class="data-table">
+        <caption class="sr-only">Lista de produtos</caption>
+        <thead>
+          <tr>
+            <th>Nome / código</th>
+            <th>Categoria</th>
+            <th>Preço</th>
+            <th>Estoque</th>
+            <th>Situação</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of produtos(); track p.id) {
+            <tr>
+              <td>
+                <strong>{{ p.nome }}</strong>
+                <div class="muted">{{ p.codigo }}</div>
+              </td>
+              <td>{{ p.categoria }}</td>
+              <td>{{ money(p.valorUnitario) }}</td>
+              <td>{{ p.saldoEstoque }} {{ p.unidadeMedida }}</td>
+              <td>
+                <app-status-badge [label]="p.situacao" [tone]="tone(p.situacao)" />
+              </td>
+              <td class="actions">
+                <app-button type="button" variant="ghost" (clicked)="abrirDetalhe(p)">
+                  Detalhes
+                </app-button>
+                <app-button type="button" variant="secondary" (clicked)="abrirEditar(p)">
+                  Editar
+                </app-button>
+                <app-button type="button" variant="destructive" (clicked)="pedirExclusao(p)">
+                  Excluir
+                </app-button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card-list">
+      @for (p of produtos(); track p.id) {
+        <article class="card">
+          <h2>{{ p.nome }}</h2>
+          <p class="muted">{{ p.codigo }} · {{ p.categoria }}</p>
+          <p>{{ money(p.valorUnitario) }} · {{ p.saldoEstoque }} {{ p.unidadeMedida }}</p>
+          <app-status-badge [label]="p.situacao" [tone]="tone(p.situacao)" />
+          <div class="actions">
+            <app-button type="button" variant="ghost" (clicked)="abrirDetalhe(p)">Detalhes</app-button>
+            <app-button type="button" variant="secondary" (clicked)="abrirEditar(p)">Editar</app-button>
+            <app-button type="button" variant="destructive" (clicked)="pedirExclusao(p)">Excluir</app-button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>
+
+<app-dialog
+  [open]="formAberto()"
+  [title]="editando() ? 'Editar produto' : 'Novo produto'"
+  (closed)="formAberto.set(false)"
+>
+  @if (erroForm(); as erro) {
+    <app-alert tone="attention">{{ erro }}</app-alert>
+  }
+  <form class="form" [formGroup]="form" (ngSubmit)="salvar()">
+    <app-form-field label="Código" forId="prod-codigo">
+      <input id="prod-codigo" formControlName="codigo" />
+    </app-form-field>
+    <app-form-field label="Nome" forId="prod-nome">
+      <input id="prod-nome" formControlName="nome" />
+    </app-form-field>
+    <app-form-field label="Categoria" forId="prod-cat">
+      <select id="prod-cat" formControlName="categoria">
+        @for (cat of categorias; track cat) {
+          <option [value]="cat">{{ cat }}</option>
+        }
+      </select>
+    </app-form-field>
+    <app-form-field label="Unidade" forId="prod-un">
+      <input id="prod-un" formControlName="unidadeMedida" />
+    </app-form-field>
+    <app-form-field label="Valor unitário" forId="prod-valor">
+      <input id="prod-valor" type="number" min="0" step="0.01" formControlName="valorUnitario" />
+    </app-form-field>
+    <app-form-field label="Coeficiente de consumo" forId="prod-coef" help="Opcional">
+      <input id="prod-coef" type="number" min="0" step="0.0001" formControlName="coeficienteConsumo" />
+    </app-form-field>
+    <app-form-field label="Descrição" forId="prod-desc">
+      <textarea id="prod-desc" rows="3" formControlName="descricao"></textarea>
+    </app-form-field>
+    @if (editando()) {
+      <app-form-field label="Situação" forId="prod-sit">
+        <select id="prod-sit" formControlName="situacao">
+          @for (s of situacoes; track s) {
+            <option [value]="s">{{ s }}</option>
+          }
+        </select>
+      </app-form-field>
+    }
+    <div dialogActions>
+      <app-button type="button" variant="secondary" (clicked)="formAberto.set(false)">Cancelar</app-button>
+      <app-button type="submit" [loading]="salvando()">Salvar</app-button>
+    </div>
+  </form>
+</app-dialog>
+
+<app-dialog
+  [open]="detalheAberto()"
+  title="Detalhes do produto"
+  (closed)="detalheAberto.set(false)"
+>
+  @if (detalhe(); as p) {
+    <ng-container>
+      <dl class="detail">
+        <div><dt>Código</dt><dd>{{ p.codigo }}</dd></div>
+        <div><dt>Nome</dt><dd>{{ p.nome }}</dd></div>
+        <div><dt>Categoria</dt><dd>{{ p.categoria }}</dd></div>
+        <div><dt>Unidade</dt><dd>{{ p.unidadeMedida }}</dd></div>
+        <div><dt>Valor unitário</dt><dd>{{ money(p.valorUnitario) }}</dd></div>
+        <div><dt>Coeficiente</dt><dd>{{ p.coeficienteConsumo ?? '—' }}</dd></div>
+        <div><dt>Saldo atual</dt><dd>{{ p.saldoEstoque }} {{ p.unidadeMedida }}</dd></div>
+        <div><dt>Situação</dt><dd>{{ p.situacao }}</dd></div>
+        <div><dt>Descrição</dt><dd>{{ p.descricao || '—' }}</dd></div>
+      </dl>
+      <div dialogActions>
+        <app-button type="button" variant="secondary" (clicked)="detalheAberto.set(false)">Fechar</app-button>
+        <app-button type="button" (clicked)="abrirEditar(p)">Editar</app-button>
+      </div>
+    </ng-container>
+  }
+</app-dialog>
+
+<app-confirm-dialog
+  [open]="confirmExcluirAberto()"
+  title="Excluir produto"
+  [message]="'Confirma a exclusão de ' + (excluindo()?.nome ?? 'este produto') + '?'"
+  confirmLabel="Excluir"
+  [destructive]="true"
+  (confirmed)="confirmarExclusao()"
+  (cancelled)="confirmExcluirAberto.set(false)"
+/>

@@ -29,7 +29,12 @@ export class ProdutoEntity {
   })
   coeficienteConsumo!: string | null;
 
-  @Column({ name: 'papel_calculo', type: 'varchar', length: 30, nullable: true })
+  @Column({
+    name: 'papel_calculo',
+    type: 'varchar',
+    length: 30,
+    nullable: true,
+  })
   papelCalculo!: string | null;
 
   @Column({

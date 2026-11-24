@@ -38,6 +38,7 @@ async function bootstrap() {
     .addTag('calculos-materiais', 'CU05 – Cálculo de Materiais')
     .addTag('orcamentos', 'CU06 – Emitir Orçamento')
     .addTag('agenda', 'CU07 – Manter Agenda')
+    .addTag('indicadores', 'Visão geral – métricas consolidadas')
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);

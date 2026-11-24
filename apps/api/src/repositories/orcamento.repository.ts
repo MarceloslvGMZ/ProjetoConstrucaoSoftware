@@ -59,7 +59,8 @@ export class OrcamentoRepository {
       .createQueryBuilder('o')
       .select('MAX(o.numero)', 'max')
       .getRawOne<{ max: string | number | null }>();
-    const max = raw?.max === null || raw?.max === undefined ? 1000 : Number(raw.max);
+    const max =
+      raw?.max === null || raw?.max === undefined ? 1000 : Number(raw.max);
     return max + 1;
   }
 

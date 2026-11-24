@@ -7,6 +7,7 @@ import { AgendaModule } from './modules/agenda.module';
 import { AuthModule } from './modules/auth.module';
 import { CalculoMateriaisModule } from './modules/calculo-materiais.module';
 import { EstoqueModule } from './modules/estoque.module';
+import { IndicadoresModule } from './modules/indicadores.module';
 import { OrcamentoModule } from './modules/orcamento.module';
 import { ProdutoModule } from './modules/produto.module';
 
@@ -19,6 +20,7 @@ import { ProdutoModule } from './modules/produto.module';
     CalculoMateriaisModule,
     OrcamentoModule,
     AgendaModule,
+    IndicadoresModule,
   ],
   controllers: [AppController],
   providers: [AppService],

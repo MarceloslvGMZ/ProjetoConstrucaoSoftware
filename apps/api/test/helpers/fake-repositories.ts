@@ -13,7 +13,10 @@ import { HistoricoMovimentacaoFiltroDto } from '../../src/models/estoque/histori
 import { OrcamentoFiltroDto } from '../../src/models/orcamento/orcamento-filtro.dto';
 import { Orcamento } from '../../src/models/orcamento/orcamento.model';
 import { ProdutoFiltroDto } from '../../src/models/produto/produto-filtro.dto';
-import { Produto, ProdutoAuditLog } from '../../src/models/produto/produto.model';
+import {
+  Produto,
+  ProdutoAuditLog,
+} from '../../src/models/produto/produto.model';
 import { Usuario } from '../../src/models/usuario/usuario.model';
 
 export class FakeUsuarioRepository {
@@ -34,9 +37,7 @@ export class FakeUsuarioRepository {
 
   findByEmail(email: string): Promise<Usuario | undefined> {
     return Promise.resolve(
-      this.usuarios.find(
-        (u) => u.email.toLowerCase() === email.toLowerCase(),
-      ),
+      this.usuarios.find((u) => u.email.toLowerCase() === email.toLowerCase()),
     );
   }
 
