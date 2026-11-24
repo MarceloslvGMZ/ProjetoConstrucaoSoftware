@@ -15,13 +15,16 @@
     </app-alert>
   }
 
-  <div class="toolbar">
-    <input
-      type="search"
-      placeholder="Buscar por nome do produto..."
-      [value]="nome()"
-      (input)="nome.set($any($event.target).value)"
-    />
+  <div class="toolbar surface-card">
+    <label class="toolbar__search">
+      <span class="sr-only">Buscar por nome do produto</span>
+      <input
+        type="search"
+        placeholder="Buscar por nome do produto..."
+        [value]="nome()"
+        (input)="nome.set($any($event.target).value)"
+      />
+    </label>
     <div class="toolbar__actions">
       <app-button type="button" (clicked)="abrir('entrada')">+ Registrar entrada</app-button>
       <app-button type="button" variant="secondary" (clicked)="abrir('saida')">Registrar saída</app-button>

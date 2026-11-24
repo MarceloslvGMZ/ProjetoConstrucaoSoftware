@@ -4,12 +4,17 @@
   gap: 0.75rem;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 0.35rem;
+  padding: 0.85rem 1rem;
+  margin-bottom: 0.85rem;
 }
 
-.toolbar input {
-  flex: 1;
-  min-width: 14rem;
+.toolbar__search {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.toolbar__search input {
+  width: 100%;
 }
 
 .toolbar__actions {

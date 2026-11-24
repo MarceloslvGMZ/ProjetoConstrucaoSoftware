@@ -17,14 +17,47 @@
   </div>
 
   <div class="header__right">
-    <label class="header__search">
-      <span class="sr-only">Buscar</span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-        <circle cx="11" cy="11" r="7" />
-        <line x1="21" y1="21" x2="16.65" y2="16.65" />
-      </svg>
-      <input type="search" placeholder="Buscar..." disabled title="Busca global em breve" />
-    </label>
+    <div class="header__search-wrap">
+      <label class="header__search">
+        <span class="sr-only">Buscar</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          type="search"
+          placeholder="Buscar..."
+          [value]="termo()"
+          (input)="onBusca($any($event.target).value)"
+          (focus)="abrirPainel()"
+          autocomplete="off"
+        />
+      </label>
+
+      @if (aberta()) {
+        <div class="header__results" role="listbox" aria-label="Resultados da busca">
+          @if (carregando()) {
+            <p class="header__results-empty">Buscando…</p>
+          } @else if (resultados().length === 0) {
+            <p class="header__results-empty">Nenhum resultado para “{{ termo() }}”.</p>
+          } @else {
+            @for (item of resultados(); track item.titulo + item.detalhe + item.tipo) {
+              <button
+                type="button"
+                class="header__result"
+                role="option"
+                (click)="selecionar(item)"
+              >
+                <span class="header__result-type">{{ rotuloTipo(item.tipo) }}</span>
+                <strong>{{ item.titulo }}</strong>
+                <small>{{ item.detalhe }}</small>
+              </button>
+            }
+          }
+        </div>
+      }
+    </div>
+
     <span class="header__bell" aria-hidden="true" title="Notificações em breve">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
         <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />

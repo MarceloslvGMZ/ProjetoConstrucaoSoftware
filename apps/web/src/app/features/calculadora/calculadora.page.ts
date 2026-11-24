@@ -1,12 +1,13 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import {
   FormBuilder,
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
 import { Router } from '@angular/router';
+import { Subscription, merge } from 'rxjs';
 import { mensagemErroApi } from '../../core/auth/api-error';
-import { formatCurrency } from '../../core/format';
+import { formatCurrency, formatQuantidadeUnidade } from '../../core/format';
 import { PageHeader } from '../../layout/page-header/page-header';
 import { Alert } from '../../shared/ui/alert/alert';
 import { Button } from '../../shared/ui/button/button';
@@ -28,21 +29,27 @@ import { CalculoDto, CalculosApi, OpcoesCalculadoraDto } from './calculos.api';
   templateUrl: './calculadora.page.html',
   styleUrl: './calculadora.page.css',
 })
-export class CalculadoraPage implements OnInit {
+export class CalculadoraPage implements OnInit, OnDestroy {
   private readonly api = inject(CalculosApi);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+  private areaSub?: Subscription;
 
   readonly money = formatCurrency;
+  readonly qtdUn = formatQuantidadeUnidade;
   readonly modo = signal<'manual' | 'texto'>('manual');
   readonly opcoes = signal<OpcoesCalculadoraDto | null>(null);
   readonly resultado = signal<CalculoDto | null>(null);
   readonly calculando = signal(false);
   readonly erro = signal<string | null>(null);
+  readonly areaLocal = signal<number | null>(null);
 
   readonly formManual = this.fb.nonNullable.group({
-    larguraM: [0, [Validators.required, Validators.min(0.01)]],
-    comprimentoM: [0, [Validators.required, Validators.min(0.01)]],
+    larguraM: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    comprimentoM: [
+      null as number | null,
+      [Validators.required, Validators.min(0.01)],
+    ],
     tipoAcabamento: ['', Validators.required],
     margemPerdaPercentual: [10, [Validators.required, Validators.min(0)]],
     nomeAmbiente: [''],
@@ -54,14 +61,13 @@ export class CalculadoraPage implements OnInit {
     margemPerdaPercentual: [10],
   });
 
-  readonly areaLocal = computed(() => {
-    const l = Number(this.formManual.controls.larguraM.value);
-    const c = Number(this.formManual.controls.comprimentoM.value);
-    if (!l || !c || l <= 0 || c <= 0) return null;
-    return Number((l * c).toFixed(4));
-  });
-
   ngOnInit(): void {
+    this.atualizarAreaLocal();
+    this.areaSub = merge(
+      this.formManual.controls.larguraM.valueChanges,
+      this.formManual.controls.comprimentoM.valueChanges,
+    ).subscribe(() => this.atualizarAreaLocal());
+
     this.api.opcoes().subscribe({
       next: (op) => {
         this.opcoes.set(op);
@@ -74,6 +80,31 @@ export class CalculadoraPage implements OnInit {
       },
       error: (err) => this.erro.set(mensagemErroApi(err)),
     });
+  }
+
+  ngOnDestroy(): void {
+    this.areaSub?.unsubscribe();
+  }
+
+  private atualizarAreaLocal(): void {
+    const l = Number(this.formManual.controls.larguraM.value);
+    const c = Number(this.formManual.controls.comprimentoM.value);
+    if (!Number.isFinite(l) || !Number.isFinite(c) || l <= 0 || c <= 0) {
+      this.areaLocal.set(null);
+      return;
+    }
+    this.areaLocal.set(Number((l * c).toFixed(2)));
+  }
+
+  areaFormatada(): string {
+    const area = this.areaLocal();
+    if (area === null) {
+      return '0,00 m²';
+    }
+    return `${area.toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })} m²`;
   }
 
   calcularManual(): void {

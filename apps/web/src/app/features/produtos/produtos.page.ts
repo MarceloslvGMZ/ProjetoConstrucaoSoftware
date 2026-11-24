@@ -4,6 +4,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { mensagemErroApi } from '../../core/auth/api-error';
 import { formatCurrency, statusTone } from '../../core/format';
 import { PageHeader } from '../../layout/page-header/page-header';
@@ -42,6 +43,7 @@ import {
 export class ProdutosPage implements OnInit {
   private readonly api = inject(ProdutosApi);
   private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
 
   readonly categorias = ['Forros', 'Perfis', 'Acessórios', 'Fixação'];
   readonly situacoes: SituacaoProduto[] = ['Ativo', 'Inativo'];
@@ -78,6 +80,10 @@ export class ProdutosPage implements OnInit {
   });
 
   ngOnInit(): void {
+    const buscaInicial = this.route.snapshot.queryParamMap.get('busca');
+    if (buscaInicial?.trim()) {
+      this.busca.set(buscaInicial.trim());
+    }
     this.carregar();
   }
 

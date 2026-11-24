@@ -4,6 +4,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { mensagemErroApi } from '../../core/auth/api-error';
 import { FuncaoUsuario, SituacaoUsuario } from '../../core/auth/auth.models';
 import { statusTone } from '../../core/format';
@@ -15,7 +16,6 @@ import { Dialog } from '../../shared/ui/dialog/dialog';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { FormField } from '../../shared/ui/form-field/form-field';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
-import { SearchField } from '../../shared/ui/search-field/search-field';
 import { StatusBadge } from '../../shared/ui/status-badge/status-badge';
 import { UsuarioDto, UsuariosApi } from './usuarios.api';
 
@@ -25,7 +25,6 @@ import { UsuarioDto, UsuariosApi } from './usuarios.api';
   imports: [
     ReactiveFormsModule,
     PageHeader,
-    SearchField,
     Button,
     UserAvatar,
     StatusBadge,
@@ -41,6 +40,7 @@ import { UsuarioDto, UsuariosApi } from './usuarios.api';
 export class UsuariosPage implements OnInit {
   private readonly api = inject(UsuariosApi);
   private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
 
   readonly carregando = signal(false);
   readonly salvando = signal(false);
@@ -65,6 +65,10 @@ export class UsuariosPage implements OnInit {
   });
 
   ngOnInit(): void {
+    const filtroInicial = this.route.snapshot.queryParamMap.get('filtro');
+    if (filtroInicial?.trim()) {
+      this.filtro.set(filtroInicial.trim());
+    }
     this.carregar();
   }
 

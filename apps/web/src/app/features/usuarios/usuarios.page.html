@@ -8,12 +8,15 @@
   </app-page-header>
 
   <div class="toolbar surface-card">
-    <app-search-field
-      label="Buscar"
-      placeholder="Buscar por nome ou função..."
-      [value]="filtro()"
-      (valueChange)="onBusca($event)"
-    />
+    <label class="toolbar__search">
+      <span class="sr-only">Buscar por nome ou função</span>
+      <input
+        type="search"
+        placeholder="Buscar por nome ou função..."
+        [value]="filtro()"
+        (input)="onBusca($any($event.target).value)"
+      />
+    </label>
     <span class="toolbar__count">{{ total() }} usuários</span>
   </div>
 

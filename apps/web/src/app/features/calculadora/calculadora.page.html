@@ -42,7 +42,7 @@
           </div>
           <div class="area-bar">
             <span>Área calculada</span>
-            <strong>{{ areaLocal() === null ? '0,00 m²' : areaLocal() + ' m²' }}</strong>
+            <strong>{{ areaFormatada() }}</strong>
           </div>
 
           <app-form-field label="Ambiente (opcional)" forId="amb">
@@ -124,7 +124,7 @@
           @for (i of r.itens; track i.produtoCodigo) {
             <li>
               <span>{{ i.descricao }}</span>
-              <strong>{{ i.quantidade }} {{ i.unidade }}</strong>
+              <strong>{{ qtdUn(i.quantidade, i.unidade) }}</strong>
             </li>
           }
         </ul>
