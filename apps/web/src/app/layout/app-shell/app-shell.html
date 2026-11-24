@@ -1,0 +1,36 @@
+<div class="shell">
+  <aside class="shell__sidebar" aria-label="Navegação principal">
+    <div class="shell__brand">
+      <p class="shell__brand-eyebrow">Art Decor</p>
+      <p class="shell__brand-title">Administrativo</p>
+    </div>
+
+    <nav class="shell__nav">
+      @for (item of itensVisiveis(); track item.path) {
+        <a
+          class="shell__nav-link"
+          [routerLink]="item.path"
+          routerLinkActive="is-active"
+          >{{ item.label }}</a
+        >
+      }
+    </nav>
+  </aside>
+
+  <div class="shell__main">
+    <header class="shell__header">
+      <div class="shell__user">
+        <span class="shell__avatar" aria-hidden="true">{{ iniciais() }}</span>
+        <div class="shell__user-text">
+          <p class="shell__user-name">{{ sessao()?.nome }}</p>
+          <p class="shell__user-role">{{ sessao()?.funcao }}</p>
+        </div>
+      </div>
+      <button type="button" class="shell__logout" (click)="sair()">Sair</button>
+    </header>
+
+    <div class="shell__content">
+      <router-outlet />
+    </div>
+  </div>
+</div>

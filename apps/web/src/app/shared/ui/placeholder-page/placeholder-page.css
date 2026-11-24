@@ -1,7 +1,6 @@
 .placeholder {
-  min-height: 100vh;
-  padding: 2rem 1.5rem 3rem;
-  background: var(--color-bg);
+  padding: 1.5rem;
+  background: transparent;
 }
 
 .placeholder__header {
