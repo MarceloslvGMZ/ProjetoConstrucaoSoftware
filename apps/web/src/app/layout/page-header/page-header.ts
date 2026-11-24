@@ -8,5 +8,6 @@ import { Component, input } from '@angular/core';
 })
 export class PageHeader {
   readonly title = input.required<string>();
+  readonly eyebrow = input<string | undefined>(undefined);
   readonly description = input<string | undefined>(undefined);
 }

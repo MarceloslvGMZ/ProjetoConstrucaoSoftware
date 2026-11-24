@@ -10,10 +10,7 @@ import { UserAvatar } from '../user-avatar/user-avatar';
   styleUrl: './header.css',
 })
 export class Header {
-  readonly title = input.required<string>();
   readonly breadcrumb = input.required<string>();
   readonly userName = input.required<string>();
-  readonly userRole = input.required<string>();
   readonly menuToggle = output<void>();
-  readonly logout = output<void>();
 }

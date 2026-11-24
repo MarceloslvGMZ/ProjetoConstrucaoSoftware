@@ -1,19 +1,20 @@
 <section class="page">
   <app-page-header
+    eyebrow="Administração"
     title="Usuários"
-    description="Gestão de acessos e funções do sistema."
+    description="Gerencie acessos e permissões da equipe."
   >
-    <app-button type="button" (clicked)="abrirCriar()">Novo usuário</app-button>
+    <app-button type="button" (clicked)="abrirCriar()">+ Novo usuário</app-button>
   </app-page-header>
 
-  <div class="toolbar">
+  <div class="toolbar surface-card">
     <app-search-field
       label="Buscar"
-      placeholder="Nome ou função"
+      placeholder="Buscar por nome ou função..."
       [value]="filtro()"
       (valueChange)="onBusca($event)"
     />
-    <p class="toolbar__count">{{ total() }} resultado(s)</p>
+    <span class="toolbar__count">{{ total() }} usuários</span>
   </div>
 
   @if (erroLista(); as erro) {
@@ -36,12 +37,13 @@
   } @else {
     <div class="cards">
       @for (usuario of usuarios(); track usuario.id) {
-        <article class="card">
-          <app-user-avatar [nome]="usuario.nome" />
-          <div class="card__body">
-            <h2 class="card__name">{{ usuario.nome }}</h2>
-            <p class="card__meta">{{ usuario.email }}</p>
-            <p class="card__meta">{{ usuario.funcao }}</p>
+        <article class="card surface-card">
+          <div class="card__top">
+            <app-user-avatar [nome]="usuario.nome" />
+            <div class="card__body">
+              <h2 class="card__name">{{ usuario.nome }}</h2>
+              <p class="card__meta">{{ usuario.funcao }}</p>
+            </div>
             <app-status-badge
               [label]="usuario.situacao"
               [tone]="tone(usuario.situacao)"
@@ -52,7 +54,7 @@
             variant="secondary"
             (clicked)="abrirEditar(usuario)"
           >
-            Editar
+            Editar usuário
           </app-button>
         </article>
       }
@@ -62,7 +64,13 @@
 
 <app-dialog
   [open]="dialogAberto()"
+  [eyebrow]="editando() ? 'Edição' : 'Novo cadastro'"
   [title]="editando() ? 'Editar usuário' : 'Novo usuário'"
+  [description]="
+    editando()
+      ? 'Atualize função, situação ou senha do acesso.'
+      : 'Defina os dados de acesso do novo integrante da equipe.'
+  "
   (closed)="fecharDialog()"
 >
   @if (erroForm(); as erro) {
@@ -142,7 +150,7 @@
         Cancelar
       </app-button>
       <app-button type="submit" [loading]="salvando()" [disabled]="salvando()">
-        Salvar
+        {{ editando() ? 'Salvar alterações →' : 'Adicionar usuário →' }}
       </app-button>
     </div>
   </form>

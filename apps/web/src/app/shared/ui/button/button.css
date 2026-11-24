@@ -4,13 +4,14 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 2.5rem;
-  padding: 0.55rem 1rem;
+  min-height: 2.65rem;
+  padding: 0.6rem 1.05rem;
   border-radius: var(--radius-control);
   border: 1px solid transparent;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .btn:disabled {
@@ -19,8 +20,9 @@
 }
 
 .btn--primary {
-  background: var(--color-text);
-  color: var(--color-surface);
+  background: #111;
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(17, 17, 17, 0.16);
 }
 
 .btn--secondary {
@@ -30,21 +32,23 @@
 }
 
 .btn--destructive {
-  background: var(--color-attention);
-  color: var(--color-surface);
+  background: var(--color-surface);
+  color: var(--color-attention);
+  border-color: #f2c8d7;
 }
 
 .btn--ghost {
   background: transparent;
-  color: var(--color-text);
+  color: var(--color-text-muted);
 }
 
 .btn--icon {
   width: 2.5rem;
   min-height: 2.5rem;
   padding: 0;
-  background: var(--color-neutral);
+  background: var(--color-surface);
   color: var(--color-text);
+  border-color: var(--color-border);
 }
 
 .btn__spinner {

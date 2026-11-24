@@ -3,21 +3,22 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.9rem 1rem;
-  border-radius: var(--radius-control);
+  padding: 0.95rem 1.05rem;
+  border-radius: 14px;
   border: 1px solid var(--color-border);
   background: var(--color-neutral);
   color: var(--color-text);
+  margin-bottom: 1rem;
 }
 
 .alert--positive {
   background: var(--color-positive-soft);
-  border-color: var(--color-positive);
+  border-color: transparent;
 }
 
 .alert--attention {
   background: var(--color-attention-soft);
-  border-color: var(--color-attention);
+  border-color: transparent;
 }
 
 .alert__title {

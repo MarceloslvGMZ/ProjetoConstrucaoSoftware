@@ -2,18 +2,19 @@
   <app-sidebar
     [items]="itensVisiveis()"
     [open]="menuAberto()"
+    [userName]="sessao()?.nome || 'Usuário'"
+    [userRole]="sessao()?.funcao || ''"
+    [badgeEstoqueBaixo]="badgeEstoqueBaixo()"
     (closed)="fecharMenu()"
     (navigated)="fecharMenu()"
+    (logout)="sair()"
   />
 
   <div class="shell__main">
     <app-header
-      [title]="secao().title"
       [breadcrumb]="secao().label"
       [userName]="sessao()?.nome || 'Usuário'"
-      [userRole]="sessao()?.funcao || ''"
       (menuToggle)="abrirMenu()"
-      (logout)="sair()"
     />
 
     <div class="shell__content">

@@ -8,18 +8,17 @@ import {
   output,
   viewChild,
 } from '@angular/core';
-import { Button } from '../button/button';
-
 @Component({
   selector: 'app-dialog',
   standalone: true,
-  imports: [Button],
   templateUrl: './dialog.html',
   styleUrl: './dialog.css',
 })
 export class Dialog implements AfterViewInit, OnDestroy {
   readonly open = input(false);
   readonly title = input.required<string>();
+  readonly eyebrow = input<string | undefined>(undefined);
+  readonly description = input<string | undefined>(undefined);
   readonly describedBy = input<string | undefined>(undefined);
   readonly closed = output<void>();
 

@@ -1,113 +1,109 @@
-.page {
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
+.agenda-grid {
+  display: grid;
+  grid-template-columns: minmax(14rem, 0.75fr) minmax(0, 1.4fr);
+  gap: 1rem;
+  align-items: start;
 }
 
-.agenda-toolbar {
+.week,
+.commits {
+  padding: 1.1rem 1.2rem 1.25rem;
+}
+
+.week__head,
+.commits__head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.week__head h2,
+.commits__head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 750;
 }
 
 .mes-nav {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem;
 }
 
 .mes-label {
   text-transform: capitalize;
-  min-width: 10rem;
+  min-width: 8rem;
   text-align: center;
+  font-size: 0.9rem;
 }
 
 .dia-filtro {
   display: flex;
-  align-items: end;
-  gap: 0.75rem;
-}
-
-.dia-filtro label {
-  display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.4rem;
   font-size: 0.85rem;
   color: var(--color-text-muted);
 }
 
 .dia-filtro input {
-  min-height: 2.5rem;
-  padding: 0.4rem 0.65rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.75rem;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border-radius: var(--radius-control);
+  background: #f6f6f6;
   color: var(--color-text);
 }
 
-.table-scroll {
-  overflow-x: auto;
+.commit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
 
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
+.commit-item {
+  display: grid;
+  grid-template-columns: 3.5rem 4px 1fr auto auto;
+  gap: 0.85rem;
+  align-items: center;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: #fafafa;
 }
 
-.data-table th,
-.data-table td {
-  padding: 0.85rem 1rem;
-  text-align: left;
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: top;
+.commit-item__time {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
 }
 
-.data-table th {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.commit-item__bar {
+  align-self: stretch;
+  border-radius: 999px;
+  background: var(--color-positive);
+}
+
+.commit-item--attention .commit-item__bar {
+  background: var(--color-attention);
+}
+
+.commit-item__body p {
+  margin: 0.2rem 0 0;
   color: var(--color-text-muted);
-  font-weight: 600;
+  font-size: 0.85rem;
 }
 
 .muted {
-  margin-top: 0.2rem;
-  font-size: 0.85rem;
   color: var(--color-text-muted);
 }
 
-.actions {
+.commit-item__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.card-list {
-  display: none;
-  flex-direction: column;
-  gap: 0.85rem;
-}
-
-.card {
-  padding: 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  display: flex;
-  flex-direction: column;
   gap: 0.45rem;
-}
-
-.card h2 {
-  margin: 0;
-  font-size: 1.05rem;
 }
 
 .form {
@@ -116,10 +112,17 @@
   gap: 1rem;
 }
 
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
 .resumo {
   padding: 0.85rem 1rem;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
+  background: #f6f6f6;
   font-size: 0.9rem;
   line-height: 1.45;
 }
@@ -128,28 +131,23 @@
   margin: 0.2rem 0;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  border: 0;
+@media (max-width: 980px) {
+  .agenda-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .commit-item {
+    grid-template-columns: 3.5rem 4px 1fr;
+  }
+
+  .commit-item app-status-badge,
+  .commit-item__actions {
+    grid-column: 3;
+  }
 }
 
-@media (max-width: 860px) {
-  .table-desktop {
-    display: none;
-  }
-
-  .card-list {
-    display: flex;
-  }
-
-  .agenda-toolbar {
-    flex-direction: column;
-    align-items: stretch;
+@media (max-width: 640px) {
+  .form-row {
+    grid-template-columns: 1fr;
   }
 }

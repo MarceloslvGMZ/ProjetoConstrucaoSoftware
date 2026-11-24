@@ -9,26 +9,28 @@
         ☰
       </app-button>
     </div>
-    <div>
-      <p class="header__breadcrumb">
-        <span>Art Decor</span>
-        <span aria-hidden="true"> / </span>
-        <span>{{ breadcrumb() }}</span>
-      </p>
-      <h2 class="header__title">{{ title() }}</h2>
-    </div>
+    <p class="header__breadcrumb">
+      <span>Art Decor</span>
+      <span aria-hidden="true"> / </span>
+      <span>{{ breadcrumb() }}</span>
+    </p>
   </div>
 
   <div class="header__right">
-    <div class="header__user">
-      <app-user-avatar [nome]="userName()" />
-      <div class="header__user-text">
-        <p class="header__user-name">{{ userName() }}</p>
-        <p class="header__user-role">{{ userRole() }}</p>
-      </div>
-    </div>
-    <app-button variant="secondary" type="button" (clicked)="logout.emit()">
-      Sair
-    </app-button>
+    <label class="header__search">
+      <span class="sr-only">Buscar</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      </svg>
+      <input type="search" placeholder="Buscar..." disabled title="Busca global em breve" />
+    </label>
+    <span class="header__bell" aria-hidden="true" title="Notificações em breve">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+      </svg>
+    </span>
+    <app-user-avatar [nome]="userName()" />
   </div>
 </header>

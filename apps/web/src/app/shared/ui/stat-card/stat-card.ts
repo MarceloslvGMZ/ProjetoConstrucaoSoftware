@@ -11,5 +11,7 @@ export class StatCard {
   readonly value = input.required<string>();
   readonly period = input<string | undefined>(undefined);
   readonly variation = input<string | undefined>(undefined);
+  readonly icon = input<string | undefined>(undefined);
+  readonly attention = input(false);
   readonly loading = input(false);
 }

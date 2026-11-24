@@ -1,8 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { SessaoService } from '../../core/auth/sessao.service';
+import { IndicadoresApi } from '../../features/visao-geral/indicadores.api';
 import { Header } from '../header/header';
 import { NAV_ITEMS, tituloPorUrl } from '../nav-items';
 import { Sidebar } from '../sidebar/sidebar';
@@ -14,11 +15,13 @@ import { Sidebar } from '../sidebar/sidebar';
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',
 })
-export class AppShell {
+export class AppShell implements OnInit {
   private readonly sessaoService = inject(SessaoService);
   private readonly router = inject(Router);
+  private readonly indicadoresApi = inject(IndicadoresApi);
 
   readonly menuAberto = signal(false);
+  readonly badgeEstoqueBaixo = signal<number | null>(null);
   readonly sessao = this.sessaoService.sessao;
 
   private readonly urlAtual = toSignal(
@@ -36,6 +39,7 @@ export class AppShell {
         label: 'Art Decor',
         path: '/',
         title: 'Administrativo',
+        icon: 'overview',
       }
     );
   });
@@ -45,6 +49,13 @@ export class AppShell {
       (item) => !item.funcoes || this.sessaoService.possuiFuncao(...item.funcoes),
     ),
   );
+
+  ngOnInit(): void {
+    this.indicadoresApi.obter().subscribe({
+      next: (res) => this.badgeEstoqueBaixo.set(res.produtosEstoqueBaixo),
+      error: () => this.badgeEstoqueBaixo.set(null),
+    });
+  }
 
   abrirMenu(): void {
     this.menuAberto.set(true);

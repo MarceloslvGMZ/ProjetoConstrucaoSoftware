@@ -12,7 +12,6 @@ import { Alert } from '../../shared/ui/alert/alert';
 import { Button } from '../../shared/ui/button/button';
 import { FormField } from '../../shared/ui/form-field/form-field';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
-import { Panel } from '../../shared/ui/panel/panel';
 import { CalculoDto, CalculosApi, OpcoesCalculadoraDto } from './calculos.api';
 
 @Component({
@@ -23,7 +22,6 @@ import { CalculoDto, CalculosApi, OpcoesCalculadoraDto } from './calculos.api';
     PageHeader,
     Button,
     FormField,
-    Panel,
     Alert,
     LoadingState,
   ],

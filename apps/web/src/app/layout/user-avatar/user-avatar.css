@@ -4,15 +4,16 @@
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 999px;
-  background: var(--color-neutral);
-  color: var(--color-text);
+  background: var(--color-positive-soft);
+  color: #1f6b52;
   font-family: var(--font-display);
   font-size: 0.85rem;
   font-weight: 700;
+  flex: 0 0 auto;
 }
 
 .avatar--sm {
   width: 2rem;
   height: 2rem;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
 }

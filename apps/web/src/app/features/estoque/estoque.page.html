@@ -1,14 +1,16 @@
 <section class="page">
-  <app-page-header title="Estoque" description="Saldos e movimentações de materiais.">
-    <app-button type="button" (clicked)="abrir('entrada')">Entrada</app-button>
-    <app-button type="button" variant="secondary" (clicked)="abrir('saida')">Saída</app-button>
-    <app-button type="button" variant="secondary" (clicked)="abrir('ajuste')">Ajuste</app-button>
-    <app-button type="button" variant="ghost" (clicked)="abrir('historico')">Histórico</app-button>
-  </app-page-header>
+  <app-page-header
+    eyebrow="Controle de inventário"
+    title="Estoque"
+    description="Acompanhe as quantidades e registre movimentações com precisão."
+  />
 
   @if (totalBaixo() > 0) {
-    <app-alert tone="attention" title="Estoque baixo">
-      {{ totalBaixo() }} produto(s) abaixo do nível recomendado.
+    <app-alert
+      tone="attention"
+      [title]="totalBaixo() + (totalBaixo() === 1 ? ' produto precisa de atenção' : ' produtos precisam de atenção')"
+    >
+      Estoque abaixo do nível recomendado.
       <app-button type="button" variant="secondary" (clicked)="filtrarBaixo()">Ver produtos</app-button>
     </app-alert>
   }
@@ -16,18 +18,17 @@
   <div class="toolbar">
     <input
       type="search"
-      placeholder="Buscar por nome"
+      placeholder="Buscar por nome do produto..."
       [value]="nome()"
       (input)="nome.set($any($event.target).value)"
     />
-    <app-button type="button" (clicked)="carregar()">Buscar</app-button>
-    <app-button
-      type="button"
-      variant="secondary"
-      (clicked)="soBaixo.set(false); nome.set(''); carregar()"
-    >
-      Limpar
-    </app-button>
+    <div class="toolbar__actions">
+      <app-button type="button" (clicked)="abrir('entrada')">+ Registrar entrada</app-button>
+      <app-button type="button" variant="secondary" (clicked)="abrir('saida')">Registrar saída</app-button>
+      <app-button type="button" variant="secondary" (clicked)="abrir('ajuste')">Registrar ajuste</app-button>
+      <app-button type="button" variant="secondary" (clicked)="abrir('historico')">Histórico</app-button>
+      <app-button type="button" variant="ghost" (clicked)="carregar()">Buscar</app-button>
+    </div>
   </div>
 
   @if (erro(); as e) {
@@ -39,57 +40,61 @@
   } @else if (itens().length === 0) {
     <app-empty-state [kind]="nome() || soBaixo() ? 'filtered' : 'empty'" />
   } @else {
-    <div class="table-scroll table-desktop">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Produto</th>
-            <th>Categoria</th>
-            <th>Saldo</th>
-            <th>Status</th>
-            <th>Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of itens(); track item.produtoId) {
+    <div class="table-wrap surface-card">
+      <div class="table-scroll table-desktop">
+        <table class="data-table">
+          <thead>
             <tr>
-              <td>
-                <strong>{{ item.nome }}</strong>
-                <div class="muted">{{ item.codigo }}</div>
-              </td>
-              <td>{{ item.categoria }}</td>
-              <td>{{ item.quantidadeAtual }} {{ item.unidadeMedida }}</td>
-              <td>
-                <app-status-badge
-                  [label]="item.statusEstoque"
-                  [tone]="tone(item.statusEstoque)"
-                />
-              </td>
-              <td class="actions">
-                <app-button type="button" variant="ghost" (clicked)="abrir('entrada', item)">Entrada</app-button>
-                <app-button type="button" variant="ghost" (clicked)="abrir('saida', item)">Saída</app-button>
-                <app-button type="button" variant="ghost" (clicked)="abrir('ajuste', item)">Ajuste</app-button>
-                <app-button type="button" variant="ghost" (clicked)="abrir('historico', item)">Histórico</app-button>
-              </td>
+              <th>Produto</th>
+              <th>Categoria</th>
+              <th>Estoque atual</th>
+              <th>Status</th>
+              <th>Ações</th>
             </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    <div class="card-list">
-      @for (item of itens(); track item.produtoId) {
-        <article class="card">
-          <h2>{{ item.nome }}</h2>
-          <p class="muted">{{ item.codigo }} · {{ item.categoria }}</p>
-          <p>{{ item.quantidadeAtual }} {{ item.unidadeMedida }}</p>
-          <app-status-badge [label]="item.statusEstoque" [tone]="tone(item.statusEstoque)" />
-          <div class="actions">
-            <app-button type="button" variant="ghost" (clicked)="abrir('entrada', item)">Entrada</app-button>
-            <app-button type="button" variant="ghost" (clicked)="abrir('saida', item)">Saída</app-button>
-            <app-button type="button" variant="ghost" (clicked)="abrir('ajuste', item)">Ajuste</app-button>
-          </div>
-        </article>
-      }
+          </thead>
+          <tbody>
+            @for (item of itens(); track item.produtoId) {
+              <tr>
+                <td>
+                  <div class="prod-cell">
+                    <span class="prod-cell__icon" aria-hidden="true">▣</span>
+                    <div>
+                      <strong>{{ item.nome }}</strong>
+                      <div class="muted">{{ item.codigo }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>{{ item.categoria }}</td>
+                <td>{{ item.quantidadeAtual }} {{ item.unidadeMedida }}</td>
+                <td>
+                  <app-status-badge
+                    [label]="item.statusEstoque"
+                    [tone]="tone(item.statusEstoque)"
+                  />
+                </td>
+                <td class="actions">
+                  <app-button type="button" variant="ghost" (clicked)="abrir('historico', item)">
+                    Histórico
+                  </app-button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="card-list">
+        @for (item of itens(); track item.produtoId) {
+          <article class="card surface-card">
+            <h2>{{ item.nome }}</h2>
+            <p class="muted">{{ item.codigo }} · {{ item.categoria }}</p>
+            <p>{{ item.quantidadeAtual }} {{ item.unidadeMedida }}</p>
+            <app-status-badge [label]="item.statusEstoque" [tone]="tone(item.statusEstoque)" />
+            <div class="actions">
+              <app-button type="button" variant="ghost" (clicked)="abrir('historico', item)">Histórico</app-button>
+            </div>
+          </article>
+        }
+      </div>
     </div>
   }
 </section>

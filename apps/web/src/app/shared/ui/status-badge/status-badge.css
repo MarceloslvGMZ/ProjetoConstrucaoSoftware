@@ -1,40 +1,35 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.25rem 0.65rem;
+  gap: 0.35rem;
+  padding: 0.28rem 0.7rem;
   border-radius: 999px;
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: 0.78rem;
+  font-weight: 650;
   background: var(--color-neutral);
-  color: var(--color-text);
+  color: #555;
 }
 
 .badge__dot {
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 999px;
-  background: currentColor;
+  display: none;
 }
 
 .badge--positive {
   background: var(--color-positive-soft);
-  color: var(--color-text);
-}
-
-.badge--positive .badge__dot {
-  background: var(--color-positive);
+  color: #1f6b52;
 }
 
 .badge--attention {
   background: var(--color-attention-soft);
-  color: var(--color-text);
-}
-
-.badge--attention .badge__dot {
-  background: var(--color-attention);
+  color: #b04d72;
 }
 
 .badge--muted {
-  color: var(--color-text-muted);
+  background: #efefef;
+  color: #6f6f6f;
+}
+
+.badge--neutral {
+  background: #efefef;
+  color: #555;
 }

@@ -1,28 +1,32 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Manrope:wght@500;600;700;800&display=swap');
 
 :root {
-  --color-bg: #f7f7f6;
+  --color-bg: #f3f3f1;
   --color-surface: #ffffff;
-  --color-text: #171717;
-  --color-text-muted: #747474;
-  --color-border: #e8e8e6;
+  --color-text: #111111;
+  --color-text-muted: #8a8a8a;
+  --color-border: #ececec;
   --color-neutral: #f4f4f2;
-  --color-positive: #62c9a6;
-  --color-positive-soft: #e8f7f1;
+  --color-positive: #5ec4a0;
+  --color-positive-soft: #e7f7f0;
   --color-attention: #e88eae;
   --color-attention-soft: #fbeaf0;
+  --color-sidebar: #111111;
+  --color-sidebar-muted: #9a9a9a;
+  --color-sidebar-active: #2a2a2a;
+  --shadow-card: 0 1px 2px rgba(17, 17, 17, 0.04), 0 10px 28px rgba(17, 17, 17, 0.05);
 
-  --radius-panel: 13px;
-  --radius-dialog: 18px;
-  --radius-control: 10px;
+  --radius-panel: 16px;
+  --radius-dialog: 20px;
+  --radius-control: 12px;
 
-  --sidebar-width: 245px;
+  --sidebar-width: 260px;
 
   --font-body: 'DM Sans', system-ui, sans-serif;
   --font-display: 'Manrope', system-ui, sans-serif;
 
-  --title-size: 30px;
-  --title-size-tablet: 25px;
+  --title-size: 2rem;
+  --title-size-tablet: 1.6rem;
 }
 
 *,
@@ -51,8 +55,8 @@ h2,
 h3,
 .page-title {
   font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  letter-spacing: -0.03em;
 }
 
 .page-title {
@@ -100,15 +104,49 @@ textarea {
 
 .data-table th,
 .data-table td {
-  padding: 0.75rem 0.85rem;
+  padding: 0.95rem 1rem;
   text-align: left;
   border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
 }
 
 .data-table th {
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--color-text-muted);
+}
+
+.surface-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-card);
+}
+
+.page {
+  padding: 1.5rem 1.75rem 2.5rem;
+}
+
+.eyebrow {
+  margin: 0 0 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
 }
 
 .card-list {
@@ -128,5 +166,9 @@ textarea {
 
   .card-list {
     display: flex;
+  }
+
+  .page {
+    padding: 1.15rem 1rem 2rem;
   }
 }

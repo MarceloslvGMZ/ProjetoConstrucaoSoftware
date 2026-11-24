@@ -1,92 +1,83 @@
 <section class="page">
-  <app-page-header title="Orçamentos" description="Propostas comerciais e acompanhamento.">
+  <app-page-header
+    title="Orçamentos"
+    description="Consulte e acompanhe as propostas comerciais."
+  >
     <a routerLink="/orcamentos/novo">
-      <app-button type="button">Novo orçamento</app-button>
+      <app-button type="button">+ Novo orçamento</app-button>
     </a>
   </app-page-header>
 
-  <app-alert tone="info" title="Indicadores">
-    Os indicadores consolidados ficam na Visão geral. Aqui você filtra e gerencia as propostas.
-  </app-alert>
-
-  <div class="filters grid-2">
-    <label class="filter">Número
-      <input type="number" [(ngModel)]="numero" name="numero" />
-    </label>
-    <label class="filter">Cliente
-      <input type="text" [(ngModel)]="cliente" name="cliente" />
-    </label>
-    <label class="filter">Período inicial
-      <input type="date" [(ngModel)]="periodoInicial" name="pi" />
-    </label>
-    <label class="filter">Período final
-      <input type="date" [(ngModel)]="periodoFinal" name="pf" />
-    </label>
-    <label class="filter">Situação
-      <select [(ngModel)]="situacao" name="sit">
-        <option value="">Todas</option>
-        @for (s of situacoes; track s) {
-          <option [value]="s">{{ s }}</option>
-        }
-      </select>
-    </label>
-    <div class="actions">
-      <app-button type="button" (clicked)="carregar()">Filtrar</app-button>
-      <app-button type="button" variant="secondary" (clicked)="limpar()">Limpar</app-button>
+  <section class="filters surface-card">
+    <div class="filters__head">
+      <h2>Consultar orçamentos</h2>
+      <button type="button" class="linkish" (click)="limpar()">Limpar filtros</button>
     </div>
-  </div>
-
-  @if (erro(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
-
-  @if (carregando()) {
-    <app-loading-state />
-  } @else if (total() === 0) {
-    <app-empty-state kind="empty" />
-  } @else {
-    <div class="table-scroll table-desktop">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Cliente</th>
-            <th>Nº</th>
-            <th>Data</th>
-            <th>Total</th>
-            <th>Situação</th>
-            <th>Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (o of lista(); track o.id) {
-            <tr>
-              <td>{{ o.cliente.nome }}</td>
-              <td>{{ o.numero }}</td>
-              <td>{{ date(o.criadoEm) }}</td>
-              <td>{{ money(o.valorTotal) }}</td>
-              <td><app-status-badge [label]="o.situacao" [tone]="tone(o.situacao)" /></td>
-              <td class="actions">
-                <app-button type="button" variant="secondary" (clicked)="editar(o.id)">Alterar</app-button>
-                <app-button type="button" variant="destructive" (clicked)="pedirExcluir(o.id)">Excluir</app-button>
-              </td>
-            </tr>
+    <div class="filters__grid">
+      <label class="filter">Número do orçamento
+        <input type="number" [(ngModel)]="numero" name="numero" placeholder="Ex: 1045" />
+      </label>
+      <label class="filter">Cliente
+        <input type="text" [(ngModel)]="cliente" name="cliente" placeholder="Nome do cliente" />
+      </label>
+      <label class="filter">Período inicial
+        <input type="date" [(ngModel)]="periodoInicial" name="pi" />
+      </label>
+      <label class="filter">Período final
+        <input type="date" [(ngModel)]="periodoFinal" name="pf" />
+      </label>
+      <label class="filter">Situação
+        <select [(ngModel)]="situacao" name="sit">
+          <option value="">Todas as situações</option>
+          @for (s of situacoes; track s) {
+            <option [value]="s">{{ s }}</option>
           }
-        </tbody>
-      </table>
+        </select>
+      </label>
+      <div class="filters__actions">
+        <app-button type="button" (clicked)="carregar()">Filtrar</app-button>
+      </div>
     </div>
-    <div class="card-list">
-      @for (o of lista(); track o.id) {
-        <article class="card">
-          <h2>{{ o.cliente.nome }}</h2>
-          <p class="muted">Nº {{ o.numero }} · {{ date(o.criadoEm) }}</p>
-          <p>{{ money(o.valorTotal) }}</p>
-          <app-status-badge [label]="o.situacao" [tone]="tone(o.situacao)" />
-          <div class="actions">
-            <app-button type="button" variant="secondary" (clicked)="editar(o.id)">Alterar</app-button>
-            <app-button type="button" variant="destructive" (clicked)="pedirExcluir(o.id)">Excluir</app-button>
-          </div>
-        </article>
-      }
-    </div>
+  </section>
+
+  @if (erro(); as e) {
+    <app-alert tone="attention">{{ e }}</app-alert>
   }
+
+  <section class="results surface-card">
+    <div class="results__head">
+      <h2>Orçamentos encontrados</h2>
+      <span class="results__count">{{ total() }} resultados</span>
+    </div>
+
+    @if (carregando()) {
+      <app-loading-state />
+    } @else if (total() === 0) {
+      <app-empty-state kind="empty" />
+    } @else {
+      <ul class="quote-list">
+        @for (o of lista(); track o.id) {
+          <li class="quote-item">
+            <span class="quote-item__icon" aria-hidden="true">📄</span>
+            <div class="quote-item__body">
+              <strong>{{ o.cliente.nome }}</strong>
+              <p>#ORC-{{ o.numero }} · {{ date(o.criadoEm) }}</p>
+            </div>
+            <div class="quote-item__side">
+              <strong>{{ money(o.valorTotal) }}</strong>
+              <app-status-badge [label]="o.situacao" [tone]="tone(o.situacao)" />
+            </div>
+            <div class="quote-item__actions">
+              <button type="button" class="linkish" (click)="editar(o.id)">Alterar</button>
+              <app-button type="button" variant="destructive" (clicked)="pedirExcluir(o.id)">
+                Excluir
+              </app-button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
 </section>
 
 <app-confirm-dialog

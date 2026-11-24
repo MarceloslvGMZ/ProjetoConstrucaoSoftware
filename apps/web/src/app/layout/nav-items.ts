@@ -5,7 +5,10 @@ export interface NavItem {
   path: string;
   title: string;
   description?: string;
+  eyebrow?: string;
+  icon: string;
   funcoes?: FuncaoUsuario[];
+  badgeKey?: 'estoqueBaixo';
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -13,45 +16,56 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Visão geral',
     path: '/visao-geral',
     title: 'Visão geral',
-    description: 'Indicadores e atalhos operacionais',
+    description: 'Acompanhe o desempenho da sua operação hoje.',
+    icon: 'overview',
   },
   {
     label: 'Usuários',
     path: '/usuarios',
     title: 'Usuários',
-    description: 'Gestão de acessos e funções',
+    eyebrow: 'Administração',
+    description: 'Gerencie acessos e permissões da equipe.',
+    icon: 'users',
     funcoes: ['Administrador'],
   },
   {
     label: 'Produtos',
     path: '/produtos',
     title: 'Produtos',
-    description: 'Catálogo de materiais',
+    eyebrow: 'Catálogo',
+    description: 'Gerencie o catálogo de materiais da empresa.',
+    icon: 'box',
   },
   {
     label: 'Estoque',
     path: '/estoque',
     title: 'Estoque',
-    description: 'Saldos e movimentações',
+    eyebrow: 'Controle de inventário',
+    description: 'Acompanhe as quantidades e registre movimentações com precisão.',
+    icon: 'stock',
+    badgeKey: 'estoqueBaixo',
   },
   {
     label: 'Calculadora',
     path: '/calculadora',
     title: 'Calculadora',
-    description: 'Estimativa de materiais',
+    description: 'Informe as medidas e receba a lista completa em segundos.',
+    icon: 'calc',
     funcoes: ['Administrador', 'Vendas'],
   },
   {
     label: 'Orçamentos',
     path: '/orcamentos',
     title: 'Orçamentos',
-    description: 'Propostas comerciais',
+    description: 'Consulte e acompanhe as propostas comerciais.',
+    icon: 'quote',
   },
   {
     label: 'Agenda',
     path: '/agenda',
     title: 'Agenda',
-    description: 'Serviços e visitas',
+    description: 'Organize medições, instalações e compromissos.',
+    icon: 'calendar',
   },
 ];
 
@@ -63,6 +77,7 @@ export function tituloPorUrl(url: string): NavItem | undefined {
       path: '/orcamentos',
       title: limpa.includes('/novo') ? 'Novo orçamento' : 'Orçamento',
       description: 'Revisão e gravação da proposta',
+      icon: 'quote',
     };
   }
   return NAV_ITEMS.find((item) => item.path === limpa);

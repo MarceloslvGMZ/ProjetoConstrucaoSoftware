@@ -4,7 +4,6 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { mensagemErroApi } from '../../core/auth/api-error';
 import { SessaoService } from '../../core/auth/sessao.service';
 import { formatCurrency, formatDate, statusTone } from '../../core/format';
-import { PageHeader } from '../../layout/page-header/page-header';
 import { Alert } from '../../shared/ui/alert/alert';
 import { Button } from '../../shared/ui/button/button';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
@@ -18,7 +17,6 @@ import { IndicadoresApi, IndicadoresDto } from './indicadores.api';
   standalone: true,
   imports: [
     RouterLink,
-    PageHeader,
     Alert,
     Button,
     StatCard,
@@ -53,12 +51,13 @@ export class VisaoGeralPage implements OnInit {
   });
 
   readonly dataHoje = computed(() =>
-    new Date().toLocaleDateString('pt-BR', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }),
+    new Date()
+      .toLocaleDateString('pt-BR', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      })
+      .toUpperCase(),
   );
 
   readonly periodoLabel = computed(() => {

@@ -48,6 +48,12 @@ export class AgendaPage implements OnInit {
   readonly money = formatCurrency;
   readonly dt = formatDateTime;
   readonly tone = statusTone;
+
+  hora(value: string): string {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
   readonly situacoes: SituacaoAgendamento[] = [
     'Agendado',
     'Em Andamento',
