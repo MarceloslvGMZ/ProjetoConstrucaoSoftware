@@ -1,36 +1,45 @@
 <div class="login">
   <section class="login__card" aria-labelledby="login-title">
-    <div class="login__brand">
-      <p class="login__logo" aria-hidden="true">AD</p>
-      <p class="login__eyebrow">Acesso administrativo</p>
+    <div class="login__logo" aria-hidden="true" title="Logo">
+      <span class="login__logo-mark">AD</span>
     </div>
 
-    <h1 id="login-title" class="page-title">Bem-vindo de volta</h1>
-    <p class="login__lead">Informe os dados de acesso para continuar.</p>
+    <p class="login__eyebrow">Acesso administrativo</p>
+    <h1 id="login-title" class="login__title">Bem-vindo de volta</h1>
+    <p class="login__lead">Entre com seus dados para continuar.</p>
 
     @if (erroFormulario(); as erro) {
       <app-alert tone="attention">{{ erro }}</app-alert>
     }
 
     <form class="login__form" [formGroup]="form" (ngSubmit)="enviar()" novalidate>
-      <app-form-field label="E-mail" forId="email" [error]="emailErro()">
+      <div class="login__field">
+        <label class="login__label" for="email">E-mail</label>
         <input
           id="email"
+          class="login__input"
           type="email"
           formControlName="email"
           autocomplete="username"
+          placeholder="admin@artdecor.com.br"
           [attr.aria-invalid]="!!emailErro()"
           [attr.aria-describedby]="emailErro() ? 'email-error' : null"
         />
-      </app-form-field>
+        @if (emailErro(); as erro) {
+          <span id="email-error" class="login__error" role="alert">{{ erro }}</span>
+        }
+      </div>
 
-      <app-form-field label="Senha" forId="senha" [error]="senhaErro()">
+      <div class="login__field">
+        <label class="login__label" for="senha">Senha</label>
         <div class="login__password">
           <input
             id="senha"
+            class="login__input"
             [type]="senhaVisivel() ? 'text' : 'password'"
             formControlName="senha"
             autocomplete="current-password"
+            placeholder="••••••••"
             [attr.aria-invalid]="!!senhaErro()"
             [attr.aria-describedby]="senhaErro() ? 'senha-error' : null"
           />
@@ -41,49 +50,47 @@
             [attr.aria-pressed]="senhaVisivel()"
             (click)="alternarSenha()"
           >
-            @if (senhaVisivel()) {
-              <svg
-                class="login__eye"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
-                <line x1="1" y1="1" x2="23" y2="23" />
-              </svg>
-            } @else {
-              <svg
-                class="login__eye"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
-            }
+            {{ senhaVisivel() ? 'Ocultar' : 'Exibir' }}
           </button>
         </div>
-      </app-form-field>
+        @if (senhaErro(); as erro) {
+          <span id="senha-error" class="login__error" role="alert">{{ erro }}</span>
+        }
+      </div>
 
-      <label class="remember">
-        <input type="checkbox" formControlName="lembrarAcesso" />
-        <span>Lembrar acesso neste dispositivo</span>
-      </label>
+      <div class="login__meta">
+        <label class="login__remember">
+          <input type="checkbox" formControlName="lembrarAcesso" />
+          <span>Lembrar acesso</span>
+        </label>
+        <span class="login__link-look">Esqueci minha senha</span>
+      </div>
 
-      <app-button type="submit" variant="primary" [loading]="enviando()" [disabled]="enviando()">
-        Entrar
-      </app-button>
+      <button
+        type="submit"
+        class="login__submit"
+        [disabled]="enviando()"
+        [attr.aria-busy]="enviando() || null"
+      >
+        @if (enviando()) {
+          <span class="login__submit-spinner" aria-hidden="true"></span>
+        }
+        <span class="login__submit-label" [class.login__submit-label--hidden]="enviando()">
+          Entrar
+        </span>
+        <span
+          class="login__submit-arrow"
+          aria-hidden="true"
+          [class.login__submit-label--hidden]="enviando()"
+        >
+          →
+        </span>
+      </button>
     </form>
+
+    <p class="login__help">
+      Precisa de ajuda?
+      <span class="login__link-look">Fale com o suporte</span>
+    </p>
   </section>
 </div>

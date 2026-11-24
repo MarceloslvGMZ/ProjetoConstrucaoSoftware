@@ -9,13 +9,11 @@ import { AuthApi } from '../../core/auth/auth-api';
 import { mensagemErroApi } from '../../core/auth/api-error';
 import { SessaoService } from '../../core/auth/sessao.service';
 import { Alert } from '../../shared/ui/alert/alert';
-import { Button } from '../../shared/ui/button/button';
-import { FormField } from '../../shared/ui/form-field/form-field';
 
 @Component({
   selector: 'app-login-page',
   standalone: true,
-  imports: [ReactiveFormsModule, FormField, Button, Alert],
+  imports: [ReactiveFormsModule, Alert],
   templateUrl: './login.page.html',
   styleUrl: './login.page.css',
 })
