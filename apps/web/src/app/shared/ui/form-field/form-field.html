@@ -1,0 +1,12 @@
+<div class="field" [class.field--invalid]="!!error()">
+  <label class="field__label" [attr.for]="forId()">{{ label() }}</label>
+  <div class="field__control">
+    <ng-content />
+  </div>
+  @if (help() && !error()) {
+    <p class="field__help" [id]="forId() + '-help'">{{ help() }}</p>
+  }
+  @if (error()) {
+    <p class="field__error" [id]="forId() + '-error'" role="alert">{{ error() }}</p>
+  }
+</div>

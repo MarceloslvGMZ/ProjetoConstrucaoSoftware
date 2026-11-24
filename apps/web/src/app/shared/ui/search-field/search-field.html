@@ -1,0 +1,23 @@
+<div class="search">
+  <label class="search__label" [attr.for]="'search-' + label()">{{ label() }}</label>
+  <div class="search__row">
+    <input
+      class="search__input"
+      type="search"
+      [id]="'search-' + label()"
+      [placeholder]="placeholder()"
+      [ngModel]="value()"
+      (ngModelChange)="value.set($event)"
+    />
+    @if (value()) {
+      <app-button
+        variant="ghost"
+        type="button"
+        ariaLabel="Limpar busca"
+        (clicked)="limpar()"
+      >
+        Limpar
+      </app-button>
+    }
+  </div>
+</div>

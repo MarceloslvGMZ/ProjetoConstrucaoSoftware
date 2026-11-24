@@ -1,7 +1,36 @@
-<section class="placeholder" aria-labelledby="placeholder-title">
-  <header class="placeholder__header">
-    <p class="placeholder__eyebrow">Art Decor</p>
-    <h1 id="placeholder-title" class="page-title">{{ title() }}</h1>
-    <p class="placeholder__description">{{ description() }}</p>
-  </header>
+<section class="placeholder">
+  <app-page-header [title]="title()" [description]="description()">
+    <app-button type="button" variant="secondary" (clicked)="abrirConfirmacao()">
+      Abrir diálogo de exemplo
+    </app-button>
+  </app-page-header>
+
+  <div class="placeholder__grid">
+    <app-panel title="Estado da interface" description="Componentes compartilhados da Fase 4">
+      <div class="placeholder__stack">
+        <app-alert tone="info" title="Base visual pronta">
+          Tokens, tipografia e componentes reutilizáveis já estão disponíveis para as
+          próximas features.
+        </app-alert>
+
+        <div class="placeholder__badges">
+          <app-status-badge label="Ativo" tone="positive" />
+          <app-status-badge label="Atenção" tone="attention" />
+          <app-status-badge label="Rascunho" tone="muted" />
+        </div>
+
+        <app-empty-state kind="empty" />
+      </div>
+    </app-panel>
+  </div>
+
+  <app-confirm-dialog
+    [open]="confirmOpen()"
+    title="Diálogo de exemplo"
+    message="Este diálogo demonstra foco inicial, Escape e restauração do foco. Nas próximas fases ele confirma exclusões e ações sensíveis."
+    confirmLabel="Entendi"
+    cancelLabel="Fechar"
+    (confirmed)="fecharConfirmacao()"
+    (cancelled)="fecharConfirmacao()"
+  />
 </section>

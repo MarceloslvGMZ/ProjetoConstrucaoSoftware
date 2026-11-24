@@ -1,0 +1,34 @@
+<header class="header">
+  <div class="header__left">
+    <div class="header__menu">
+      <app-button
+        variant="icon"
+        ariaLabel="Abrir menu de navegação"
+        (clicked)="menuToggle.emit()"
+      >
+        ☰
+      </app-button>
+    </div>
+    <div>
+      <p class="header__breadcrumb">
+        <span>Art Decor</span>
+        <span aria-hidden="true"> / </span>
+        <span>{{ breadcrumb() }}</span>
+      </p>
+      <h2 class="header__title">{{ title() }}</h2>
+    </div>
+  </div>
+
+  <div class="header__right">
+    <div class="header__user">
+      <app-user-avatar [nome]="userName()" />
+      <div class="header__user-text">
+        <p class="header__user-name">{{ userName() }}</p>
+        <p class="header__user-role">{{ userRole() }}</p>
+      </div>
+    </div>
+    <app-button variant="secondary" type="button" (clicked)="logout.emit()">
+      Sair
+    </app-button>
+  </div>
+</header>

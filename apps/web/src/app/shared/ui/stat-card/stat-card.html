@@ -1,0 +1,14 @@
+<article class="stat" [attr.aria-busy]="loading() || null">
+  <p class="stat__label">{{ label() }}</p>
+  @if (loading()) {
+    <p class="stat__value stat__value--muted">Carregando…</p>
+  } @else {
+    <p class="stat__value">{{ value() }}</p>
+  }
+  @if (period()) {
+    <p class="stat__period">{{ period() }}</p>
+  }
+  @if (variation()) {
+    <p class="stat__variation">{{ variation() }}</p>
+  }
+</article>

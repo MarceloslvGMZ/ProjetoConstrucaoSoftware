@@ -1,0 +1,40 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  background: var(--color-neutral);
+  color: var(--color-text);
+}
+
+.badge__dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.badge--positive {
+  background: var(--color-positive-soft);
+  color: var(--color-text);
+}
+
+.badge--positive .badge__dot {
+  background: var(--color-positive);
+}
+
+.badge--attention {
+  background: var(--color-attention-soft);
+  color: var(--color-text);
+}
+
+.badge--attention .badge__dot {
+  background: var(--color-attention);
+}
+
+.badge--muted {
+  color: var(--color-text-muted);
+}

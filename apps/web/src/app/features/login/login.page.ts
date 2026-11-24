@@ -8,11 +8,14 @@ import { Router } from '@angular/router';
 import { AuthApi } from '../../core/auth/auth-api';
 import { mensagemErroApi } from '../../core/auth/api-error';
 import { SessaoService } from '../../core/auth/sessao.service';
+import { Alert } from '../../shared/ui/alert/alert';
+import { Button } from '../../shared/ui/button/button';
+import { FormField } from '../../shared/ui/form-field/form-field';
 
 @Component({
   selector: 'app-login-page',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, FormField, Button, Alert],
   templateUrl: './login.page.html',
   styleUrl: './login.page.css',
 })
@@ -31,6 +34,31 @@ export class LoginPage {
     senha: ['', [Validators.required]],
     lembrarAcesso: [false],
   });
+
+  emailErro(): string | undefined {
+    const control = this.form.controls.email;
+    if (!control.touched) {
+      return undefined;
+    }
+    if (control.hasError('required')) {
+      return 'Informe o e-mail.';
+    }
+    if (control.hasError('email')) {
+      return 'Informe um e-mail válido.';
+    }
+    return undefined;
+  }
+
+  senhaErro(): string | undefined {
+    const control = this.form.controls.senha;
+    if (!control.touched) {
+      return undefined;
+    }
+    if (control.hasError('required')) {
+      return 'Informe a senha.';
+    }
+    return undefined;
+  }
 
   alternarSenha(): void {
     this.senhaVisivel.update((v) => !v);

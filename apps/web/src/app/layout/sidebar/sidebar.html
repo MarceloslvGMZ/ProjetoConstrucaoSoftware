@@ -1,0 +1,27 @@
+@if (open()) {
+  <div class="sidebar-backdrop" (click)="fechar()" aria-hidden="true"></div>
+}
+
+<aside
+  class="sidebar"
+  [class.sidebar--open]="open()"
+  aria-label="Navegação principal"
+>
+  <div class="sidebar__brand">
+    <p class="sidebar__brand-eyebrow">Art Decor</p>
+    <p class="sidebar__brand-title">Administrativo</p>
+  </div>
+
+  <nav class="sidebar__nav">
+    @for (item of items(); track item.path) {
+      <a
+        class="sidebar__link"
+        [routerLink]="item.path"
+        routerLinkActive="is-active"
+        (click)="onNavigate()"
+      >
+        {{ item.label }}
+      </a>
+    }
+  </nav>
+</aside>

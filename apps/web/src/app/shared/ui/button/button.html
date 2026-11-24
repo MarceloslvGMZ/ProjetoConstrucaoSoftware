@@ -1,0 +1,20 @@
+<button
+  class="btn"
+  [class.btn--primary]="variant() === 'primary'"
+  [class.btn--secondary]="variant() === 'secondary'"
+  [class.btn--destructive]="variant() === 'destructive'"
+  [class.btn--ghost]="variant() === 'ghost'"
+  [class.btn--icon]="variant() === 'icon'"
+  [attr.type]="type()"
+  [disabled]="disabled() || loading()"
+  [attr.aria-label]="variant() === 'icon' ? ariaLabel() : null"
+  [attr.aria-busy]="loading() || null"
+  (click)="onClick($event)"
+>
+  @if (loading()) {
+    <span class="btn__spinner" aria-hidden="true"></span>
+  }
+  <span class="btn__content" [class.btn__content--hidden]="loading()">
+    <ng-content />
+  </span>
+</button>

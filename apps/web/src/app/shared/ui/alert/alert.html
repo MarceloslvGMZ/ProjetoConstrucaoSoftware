@@ -1,0 +1,24 @@
+<div
+  class="alert"
+  [class.alert--positive]="tone() === 'positive'"
+  [class.alert--attention]="tone() === 'attention'"
+  role="status"
+>
+  <div class="alert__body">
+    @if (title()) {
+      <p class="alert__title">{{ title() }}</p>
+    }
+    <div class="alert__content">
+      <ng-content />
+    </div>
+  </div>
+  @if (dismissible()) {
+    <app-button
+      variant="icon"
+      ariaLabel="Fechar aviso"
+      (clicked)="dismissed.emit()"
+    >
+      ×
+    </app-button>
+  }
+</div>

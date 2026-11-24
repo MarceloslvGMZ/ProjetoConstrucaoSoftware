@@ -1,0 +1,21 @@
+<app-dialog
+  [open]="open()"
+  [title]="title()"
+  describedBy="confirm-message"
+  (closed)="cancelar()"
+>
+  <p id="confirm-message" class="confirm__message">{{ message() }}</p>
+
+  <div dialogActions>
+    <app-button variant="secondary" type="button" (clicked)="cancelar()">
+      {{ cancelLabel() }}
+    </app-button>
+    <app-button
+      [variant]="destructive() ? 'destructive' : 'primary'"
+      type="button"
+      (clicked)="confirmar()"
+    >
+      {{ confirmLabel() }}
+    </app-button>
+  </div>
+</app-dialog>

@@ -1,0 +1,22 @@
+<nav class="pagination" aria-label="Paginação">
+  <p class="pagination__label">{{ label() }}</p>
+  <div class="pagination__actions">
+    <app-button
+      variant="secondary"
+      type="button"
+      [disabled]="page() <= 1"
+      (clicked)="anterior()"
+    >
+      Anterior
+    </app-button>
+    <span class="pagination__page">Página {{ page() }} de {{ totalPages() }}</span>
+    <app-button
+      variant="secondary"
+      type="button"
+      [disabled]="page() >= totalPages()"
+      (clicked)="proxima()"
+    >
+      Próxima
+    </app-button>
+  </div>
+</nav>

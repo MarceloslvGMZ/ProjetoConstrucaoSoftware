@@ -1,0 +1,31 @@
+.alert {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background: var(--color-neutral);
+  color: var(--color-text);
+}
+
+.alert--positive {
+  background: var(--color-positive-soft);
+  border-color: var(--color-positive);
+}
+
+.alert--attention {
+  background: var(--color-attention-soft);
+  border-color: var(--color-attention);
+}
+
+.alert__title {
+  margin: 0 0 0.25rem;
+  font-weight: 700;
+}
+
+.alert__content {
+  margin: 0;
+  font-size: 0.95rem;
+}

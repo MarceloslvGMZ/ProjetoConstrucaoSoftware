@@ -1,26 +1,20 @@
 .placeholder {
   padding: 1.5rem;
-  background: transparent;
 }
 
-.placeholder__header {
-  max-width: 40rem;
-  padding: 1.75rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
+.placeholder__grid {
+  display: grid;
+  gap: 1rem;
 }
 
-.placeholder__eyebrow {
-  margin: 0 0 0.5rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
+.placeholder__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
 }
 
-.placeholder__description {
-  margin: 0.75rem 0 0;
-  color: var(--color-text-muted);
+.placeholder__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }

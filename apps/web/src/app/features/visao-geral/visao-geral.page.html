@@ -1,0 +1,26 @@
+@if (avisoPermissao) {
+  <div class="visao-aviso">
+    <app-alert tone="attention" title="Acesso restrito">
+      Seu perfil não tem permissão para acessar essa área.
+    </app-alert>
+  </div>
+}
+
+<section class="visao-stats grid-2" aria-label="Indicadores (placeholder)">
+  <app-stat-card
+    label="Orçamentos no mês"
+    value="—"
+    period="Aguardando endpoint de indicadores"
+    [loading]="false"
+  />
+  <app-stat-card
+    label="Produtos com estoque baixo"
+    value="—"
+    period="Aguardando endpoint de indicadores"
+  />
+</section>
+
+<app-placeholder-page
+  title="Visão geral"
+  description="Indicadores e atalhos. Os números reais entram na Fase 11, após o contrato de métricas na API."
+/>
