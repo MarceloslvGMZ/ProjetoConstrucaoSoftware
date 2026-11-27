@@ -1,11 +1,11 @@
-# Serviço da API no Railway (root do monorepo).
-# No painel: Variables → defina OPENROUTER_API_KEY e demais vars abaixo.
-# Settings → Root Directory: deixe a raiz do repositório.
+# Serviço da API — use a RAIZ do monorepo como Root Directory no Railway
+# (Settings → Root Directory: vazio / "."). Não use "apps/api".
 
 [build]
-builder = "DOCKERFILE"
-dockerfilePath = "Dockerfile"
+builder = "NIXPACKS"
+buildCommand = "pnpm install --frozen-lockfile --filter @art-decor/api... && pnpm --filter @art-decor/api build"
 
 [deploy]
+startCommand = "pnpm --filter @art-decor/api start:prod"
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 5

@@ -115,9 +115,11 @@ pnpm --filter @art-decor/api exec node scripts/probe-openrouter-medidas.mjs
 
 ## Deploy da API no Railway
 
-Não é obrigatório Docker no seu PC: o repositório já traz `Dockerfile` + `railway.toml` para o Railway construir a API.
+O `railway.toml` usa **Nixpacks** (sem depender de contexto Docker). No serviço da API:
 
-1. Crie (ou use) um **serviço** da API apontando para este repositório (root do monorepo).
+- **Root Directory**: deixe **vazio** (raiz do monorepo). Não use `apps/api` — isso causa `"/apps/api": not found`.
+
+1. Crie (ou use) um **serviço** da API apontando para este repositório (raiz).
 2. Em **Variables** do serviço da API (não do Postgres e não do frontend), defina:
 
 | Variável | Obrigatória | Exemplo |

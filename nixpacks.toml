@@ -1,0 +1,14 @@
+# Build da API no Railway (Nixpacks). Root Directory = raiz do monorepo.
+providers = ["node"]
+
+[phases.setup]
+nixPkgs = ["nodejs_22"]
+
+[phases.install]
+cmds = ["corepack enable", "pnpm install --frozen-lockfile --filter @art-decor/api..."]
+
+[phases.build]
+cmds = ["pnpm --filter @art-decor/api build"]
+
+[start]
+cmd = "pnpm --filter @art-decor/api start:prod"

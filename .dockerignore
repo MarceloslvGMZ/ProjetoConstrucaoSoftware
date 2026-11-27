@@ -1,0 +1,15 @@
+**/node_modules
+**/.angular
+**/dist
+**/coverage
+**/.turbo
+**/.git
+**/agent-transcripts
+**/*.md
+!README.md
+apps/web/src
+apps/web/public
+apps/web/dist
+.env
+.env.*
+!**/.env.example
