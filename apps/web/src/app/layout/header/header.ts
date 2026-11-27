@@ -33,7 +33,22 @@ export class Header implements OnDestroy {
 
   readonly breadcrumb = input.required<string>();
   readonly userName = input.required<string>();
+  /** Desktop: sidebar expandida. */
+  readonly menuExpanded = input(true);
+  /** Mobile: drawer aberto. */
+  readonly menuOpenMobile = input(false);
   readonly menuToggle = output<void>();
+
+  rotuloMenu(): string {
+    if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+      return this.menuOpenMobile()
+        ? 'Fechar menu de navegação'
+        : 'Abrir menu de navegação';
+    }
+    return this.menuExpanded()
+      ? 'Recolher menu lateral'
+      : 'Expandir menu lateral';
+  }
 
   readonly termo = signal('');
   readonly aberta = signal(false);

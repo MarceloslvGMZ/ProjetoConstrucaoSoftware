@@ -15,6 +15,11 @@
   top: 1rem;
 }
 
+:host {
+  display: block;
+  min-height: 100dvh;
+}
+
 main {
-  min-height: 100vh;
+  min-height: 100dvh;
 }

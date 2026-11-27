@@ -1,12 +1,16 @@
-<div class="shell">
+<div
+  class="shell"
+  [class.shell--collapsed]="sidebarRecolhido()"
+>
   <app-sidebar
     [items]="itensVisiveis()"
     [open]="menuAberto()"
+    [collapsed]="sidebarRecolhido()"
     [userName]="sessao()?.nome || 'Usuário'"
     [userRole]="sessao()?.funcao || ''"
     [badgeEstoqueBaixo]="badgeEstoqueBaixo()"
     (closed)="fecharMenu()"
-    (navigated)="fecharMenu()"
+    (navigated)="aoNavegar()"
     (logout)="sair()"
   />
 
@@ -14,7 +18,9 @@
     <app-header
       [breadcrumb]="secao().label"
       [userName]="sessao()?.nome || 'Usuário'"
-      (menuToggle)="abrirMenu()"
+      [menuExpanded]="!sidebarRecolhido()"
+      [menuOpenMobile]="menuAberto()"
+      (menuToggle)="alternarMenu()"
     />
 
     <div class="shell__content">

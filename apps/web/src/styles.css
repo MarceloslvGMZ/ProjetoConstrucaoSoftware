@@ -21,6 +21,8 @@
   --radius-control: 12px;
 
   --sidebar-width: 260px;
+  --sidebar-width-collapsed: 76px;
+  --header-height: 4.25rem;
 
   --font-body: 'DM Sans', system-ui, sans-serif;
   --font-display: 'Manrope', system-ui, sans-serif;

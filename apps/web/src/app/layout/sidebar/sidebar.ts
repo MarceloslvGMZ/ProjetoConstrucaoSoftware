@@ -13,6 +13,7 @@ import { NavItem } from '../nav-items';
 export class Sidebar {
   readonly items = input.required<NavItem[]>();
   readonly open = input(false);
+  readonly collapsed = input(false);
   readonly userName = input.required<string>();
   readonly userRole = input.required<string>();
   readonly badgeEstoqueBaixo = input<number | null>(null);

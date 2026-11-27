@@ -1,4 +1,11 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  HostListener,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
@@ -7,6 +14,8 @@ import { IndicadoresApi } from '../../features/visao-geral/indicadores.api';
 import { Header } from '../header/header';
 import { NAV_ITEMS, tituloPorUrl } from '../nav-items';
 import { Sidebar } from '../sidebar/sidebar';
+
+const BREAKPOINT_MOBILE = 900;
 
 @Component({
   selector: 'app-shell',
@@ -20,7 +29,10 @@ export class AppShell implements OnInit {
   private readonly router = inject(Router);
   private readonly indicadoresApi = inject(IndicadoresApi);
 
+  /** Drawer mobile aberto. */
   readonly menuAberto = signal(false);
+  /** Sidebar desktop recolhida (só ícones). */
+  readonly sidebarRecolhido = signal(false);
   readonly badgeEstoqueBaixo = signal<number | null>(null);
   readonly sessao = this.sessaoService.sessao;
 
@@ -57,16 +69,37 @@ export class AppShell implements OnInit {
     });
   }
 
-  abrirMenu(): void {
-    this.menuAberto.set(true);
+  @HostListener('window:resize')
+  onResize(): void {
+    if (!this.ehMobile() && this.menuAberto()) {
+      this.menuAberto.set(false);
+    }
+  }
+
+  alternarMenu(): void {
+    if (this.ehMobile()) {
+      this.menuAberto.update((aberto) => !aberto);
+      return;
+    }
+    this.sidebarRecolhido.update((recolhido) => !recolhido);
   }
 
   fecharMenu(): void {
     this.menuAberto.set(false);
   }
 
+  aoNavegar(): void {
+    if (this.ehMobile()) {
+      this.menuAberto.set(false);
+    }
+  }
+
   sair(): void {
     this.sessaoService.encerrarSessao();
     void this.router.navigate(['/login']);
+  }
+
+  private ehMobile(): boolean {
+    return typeof window !== 'undefined' && window.innerWidth <= BREAKPOINT_MOBILE;
   }
 }
