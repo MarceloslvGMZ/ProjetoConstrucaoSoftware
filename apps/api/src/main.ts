@@ -46,7 +46,9 @@ async function bootstrap() {
 
   const port = process.env.PORT ?? 3000;
   await app.listen(port);
-  console.log(`Aplicação: http://localhost:${port}`);
-  console.log(`Swagger:   http://localhost:${port}/api`);
+  const openRouterOn = !!(process.env.OPENROUTER_API_KEY ?? '').trim();
+  console.log(
+    `OpenRouter: ${openRouterOn ? 'habilitado' : 'desabilitado (heurístico local)'}`,
+  );
 }
 void bootstrap();

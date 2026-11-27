@@ -143,8 +143,8 @@ export class OpenRouterIaMedidasProvider implements IaMedidasProvider {
         headers: {
           Authorization: `Bearer ${this.config.apiKey}`,
           'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://forros.local',
-          'X-Title': 'ForrOS CU05',
+          'HTTP-Referer': this.config.httpReferer,
+          'X-Title': this.config.appTitle,
         },
         body: JSON.stringify(body),
         signal: controller.signal,

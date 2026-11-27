@@ -113,6 +113,29 @@ Sem `OPENROUTER_API_KEY`, a API usa o interpretador heurístico local. Com a cha
 pnpm --filter @art-decor/api exec node scripts/probe-openrouter-medidas.mjs
 ```
 
+## Deploy da API no Railway
+
+Não é obrigatório Docker no seu PC: o repositório já traz `Dockerfile` + `railway.toml` para o Railway construir a API.
+
+1. Crie (ou use) um **serviço** da API apontando para este repositório (root do monorepo).
+2. Em **Variables** do serviço da API (não do Postgres e não do frontend), defina:
+
+| Variável | Obrigatória | Exemplo |
+|---|---|---|
+| `DATABASE_URL` | sim | `${{Postgres.DATABASE_URL}}` |
+| `JWT_SECRET` | sim (produção) | segredo longo |
+| `WEB_ORIGIN` | sim | URL do frontend (Vercel etc.) |
+| `OPENROUTER_API_KEY` | para IA | `sk-or-v1-...` (sem aspas) |
+| `OPENROUTER_MODEL` | não | `openrouter/free` |
+| `OPENROUTER_BASE_URL` | não | `https://openrouter.ai/api/v1` |
+| `OPENROUTER_TIMEOUT_MS` | não | `30000` |
+| `TYPEORM_SYNC` | não | `true` |
+
+3. Faça **Redeploy** do serviço da API.
+4. Nos logs de subida, confira `OpenRouter: habilitado`. Se aparecer `desabilitado`, a chave não está no serviço certo ou o deploy não leu a variável.
+
+A chave fica só no backend. O Angular chama a API; a API chama o OpenRouter.
+
 ## Estrutura
 
 ```

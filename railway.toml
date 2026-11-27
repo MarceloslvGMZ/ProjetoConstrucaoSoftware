@@ -1,0 +1,11 @@
+# Serviço da API no Railway (root do monorepo).
+# No painel: Variables → defina OPENROUTER_API_KEY e demais vars abaixo.
+# Settings → Root Directory: deixe a raiz do repositório.
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5
