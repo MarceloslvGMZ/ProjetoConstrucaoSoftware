@@ -1,17 +1,25 @@
+:host {
+  display: block;
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 25;
+  width: 100%;
+  /* Altura estável evita “pulo” quando a fonte carrega. */
+  height: calc(var(--header-height) + env(safe-area-inset-top, 0px));
+}
+
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  min-height: var(--header-height);
-  padding: 0.85rem 1.75rem;
-  background: color-mix(in srgb, var(--color-bg) 92%, white 8%);
-  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
-  backdrop-filter: blur(10px);
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0 1.75rem;
+  padding-top: env(safe-area-inset-top, 0px);
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .header__left,
@@ -175,10 +183,8 @@
 
 @media (max-width: 900px) {
   .header {
-    position: sticky;
-    top: 0;
-    padding: 0.75rem 1rem;
-    background: var(--color-bg);
+    padding-left: 1rem;
+    padding-right: 1rem;
   }
 
   .header__search-wrap {

@@ -1,11 +1,13 @@
 <div
   class="shell"
   [class.shell--collapsed]="sidebarRecolhido()"
+  [class.shell--ready]="layoutPronto()"
 >
   <app-sidebar
     [items]="itensVisiveis()"
     [open]="menuAberto()"
     [collapsed]="sidebarRecolhido()"
+    [animate]="layoutPronto()"
     [userName]="sessao()?.nome || 'Usuário'"
     [userRole]="sessao()?.funcao || ''"
     [badgeEstoqueBaixo]="badgeEstoqueBaixo()"

@@ -1,4 +1,5 @@
 import {
+  AfterViewInit,
   Component,
   HostListener,
   OnInit,
@@ -24,7 +25,7 @@ const BREAKPOINT_MOBILE = 900;
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',
 })
-export class AppShell implements OnInit {
+export class AppShell implements OnInit, AfterViewInit {
   private readonly sessaoService = inject(SessaoService);
   private readonly router = inject(Router);
   private readonly indicadoresApi = inject(IndicadoresApi);
@@ -33,6 +34,8 @@ export class AppShell implements OnInit {
   readonly menuAberto = signal(false);
   /** Sidebar desktop recolhida (só ícones). */
   readonly sidebarRecolhido = signal(false);
+  /** Evita animar o layout no primeiro paint / reload. */
+  readonly layoutPronto = signal(false);
   readonly badgeEstoqueBaixo = signal<number | null>(null);
   readonly sessao = this.sessaoService.sessao;
 
@@ -66,6 +69,12 @@ export class AppShell implements OnInit {
     this.indicadoresApi.obter().subscribe({
       next: (res) => this.badgeEstoqueBaixo.set(res.produtosEstoqueBaixo),
       error: () => this.badgeEstoqueBaixo.set(null),
+    });
+  }
+
+  ngAfterViewInit(): void {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => this.layoutPronto.set(true));
     });
   }
 

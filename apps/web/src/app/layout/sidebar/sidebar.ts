@@ -14,6 +14,8 @@ export class Sidebar {
   readonly items = input.required<NavItem[]>();
   readonly open = input(false);
   readonly collapsed = input(false);
+  /** Liga animações só depois do primeiro paint estável. */
+  readonly animate = input(false);
   readonly userName = input.required<string>();
   readonly userRole = input.required<string>();
   readonly badgeEstoqueBaixo = input<number | null>(null);
