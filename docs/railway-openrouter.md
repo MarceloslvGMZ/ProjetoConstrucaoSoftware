@@ -36,7 +36,7 @@ Cole a chave **sem aspas**. Depois **Redeploy**.
 Nos logs ao subir:
 
 - `OpenRouter: habilitado` → chave lida
-- `OpenRouter: desabilitado (heurístico local)` → variável ausente neste serviço
+- `OpenRouter: desabilitado (IA indisponível)` → variável ausente neste serviço
 
 ## Erro `"/apps/api": not found` no build Docker
 

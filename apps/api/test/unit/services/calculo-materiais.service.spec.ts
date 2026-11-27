@@ -9,8 +9,7 @@ import {
   CalculoMateriaisService,
   VALOR_INSTALACAO_POR_M2,
 } from '../../../src/services/calculo-materiais.service';
-import { HeuristicoIaMedidasProvider } from '../../../src/services/ia/heuristico-ia-medidas.provider';
-import { OpenRouterIaMedidasProvider } from '../../../src/services/ia/openrouter-ia-medidas.provider';
+import { ComodoIdentificado } from '../../../src/models/calculo-materiais/calculo-materiais.model';
 import { IaMedidasService } from '../../../src/services/ia-medidas.service';
 import {
   FakeCalculoMateriaisRepository,
@@ -21,6 +20,7 @@ import {
 
 describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
   let service: CalculoMateriaisService;
+  let iaMedidas: { interpretar: jest.Mock };
 
   const usuarioMock: UsuarioAutenticado = {
     id: 'user-vendas-1',
@@ -30,8 +30,9 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
   };
 
   beforeEach(async () => {
-    // Garante fallback heurístico nos testes (sem chamar OpenRouter de verdade)
-    delete process.env.OPENROUTER_API_KEY;
+    iaMedidas = {
+      interpretar: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -43,9 +44,7 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
         { provide: ProdutoRepository, useClass: FakeProdutoRepository },
         { provide: EstoqueRepository, useClass: FakeEstoqueRepository },
         { provide: OrcamentoRepository, useClass: FakeOrcamentoRepository },
-        IaMedidasService,
-        HeuristicoIaMedidasProvider,
-        OpenRouterIaMedidasProvider,
+        { provide: IaMedidasService, useValue: iaMedidas },
       ],
     }).compile();
 
@@ -140,6 +139,28 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
 
   describe('interpretarComIa', () => {
     it('deve identificar múltiplos cômodos e somar áreas (R3)', async () => {
+      iaMedidas.interpretar.mockResolvedValue({
+        provedor: 'openrouter',
+        tipoAcabamentoInferido: 'PVC Branco',
+        comodos: [
+          new ComodoIdentificado({
+            nome: 'Cômodo 1',
+            larguraM: 3,
+            comprimentoM: 3,
+          }),
+          new ComodoIdentificado({
+            nome: 'Cômodo 2',
+            larguraM: 3,
+            comprimentoM: 3,
+          }),
+          new ComodoIdentificado({
+            nome: 'Cômodo 3',
+            larguraM: 7,
+            comprimentoM: 9,
+          }),
+        ],
+      });
+
       const resultado = await service.interpretarComIa(
         {
           textoLivre: '2 cômodos de 3x3 e outro de 7x9, PVC branco',
@@ -160,9 +181,17 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
       await expect(
         service.interpretarComIa({ textoLivre: '   ' }, usuarioMock),
       ).rejects.toThrow(BadRequestException);
+      expect(iaMedidas.interpretar).not.toHaveBeenCalled();
     });
 
-    it('deve informar quando não identificar medidas (E3)', async () => {
+    it('deve propagar erro quando a IA não identificar medidas (E3)', async () => {
+      iaMedidas.interpretar.mockRejectedValue(
+        new BadRequestException({
+          campo: 'textoLivre',
+          motivo: 'Não foi possível identificar cômodos ou medidas',
+        }),
+      );
+
       await expect(
         service.interpretarComIa(
           { textoLivre: 'quero um orçamento rápido por favor' },

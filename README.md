@@ -107,7 +107,7 @@ No Swagger: `POST /auth/login` → **Authorize** com o `accessToken`.
 
 ### Assistente de medidas (CU05)
 
-Sem `OPENROUTER_API_KEY`, a API usa o interpretador heurístico local. Com a chave, usa OpenRouter. Diagnóstico sem Postgres:
+A interpretação por IA usa **somente** OpenRouter (`OPENROUTER_API_KEY` obrigatória). Sem a chave, a aba Assistente de IA responde indisponível — use o Cálculo Manual. Diagnóstico:
 
 ```bash
 pnpm --filter @art-decor/api exec node scripts/probe-openrouter-medidas.mjs

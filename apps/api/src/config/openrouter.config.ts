@@ -1,7 +1,7 @@
 /**
  * Configuração do provedor OpenRouter (CU05 – Assistente de IA).
  * Valores vêm de variáveis de ambiente (apps/api/.env local ou Variables no Railway).
- * Deixe a chave vazia até configurar — o heurístico local continua ativo.
+ * Sem OPENROUTER_API_KEY a interpretação por IA fica indisponível (use Cálculo Manual).
  */
 export interface OpenRouterConfig {
   apiKey: string;

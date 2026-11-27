@@ -154,4 +154,40 @@ describe('OpenRouterIaMedidasProvider', () => {
     );
     expect(resultado.comodos.every((c) => c.dimensoesInferidas)).toBe(true);
   });
+
+  it('deve marcar L=C com muitas casas decimais como dimensões inferidas (√área)', async () => {
+    const provider = criarProviderComChave();
+    fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  comodos: [
+                    {
+                      nome: 'Cômodo',
+                      larguraM: 4.9497,
+                      comprimentoM: 4.9497,
+                      areaM2: null,
+                      quantidade: 1,
+                    },
+                  ],
+                  tipoAcabamento: null,
+                }),
+              },
+            },
+          ],
+        }),
+    } as Response);
+
+    const resultado = await provider.interpretar(
+      'Sala e Cozinha: 7,0m x 3,5m (24,5 m²)',
+    );
+
+    expect(resultado.comodos).toHaveLength(1);
+    expect(resultado.comodos[0].dimensoesInferidas).toBe(true);
+  });
 });
+

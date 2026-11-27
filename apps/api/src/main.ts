@@ -48,7 +48,7 @@ async function bootstrap() {
   await app.listen(port);
   const openRouterOn = !!(process.env.OPENROUTER_API_KEY ?? '').trim();
   console.log(
-    `OpenRouter: ${openRouterOn ? 'habilitado' : 'desabilitado (heurístico local)'}`,
+    `OpenRouter: ${openRouterOn ? 'habilitado' : 'desabilitado (IA indisponível)'}`,
   );
 }
 void bootstrap();

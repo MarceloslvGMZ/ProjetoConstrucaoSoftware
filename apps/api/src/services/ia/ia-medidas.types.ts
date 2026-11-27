@@ -4,13 +4,13 @@ export interface InterpretacaoMedidasResultado {
   comodos: ComodoIdentificado[];
   tipoAcabamentoInferido: string | null;
   /** Identifica qual provedor gerou a interpretação (debug/auditoria). */
-  provedor: 'openrouter' | 'heuristico';
+  provedor: 'openrouter';
 }
 
 /**
  * Contrato dos provedores de interpretação de medidas (CU05).
  */
 export interface IaMedidasProvider {
-  readonly nome: 'openrouter' | 'heuristico';
+  readonly nome: 'openrouter';
   interpretar(textoLivre: string): Promise<InterpretacaoMedidasResultado>;
 }

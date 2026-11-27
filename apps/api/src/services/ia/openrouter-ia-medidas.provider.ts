@@ -200,27 +200,38 @@ export class OpenRouterIaMedidasProvider implements IaMedidasProvider {
 
   private promptSistema(): string {
     return [
-      'Você é o extrator de medidas do sistema ForrOS (forro PVC/drywall).',
-      'O texto pode ser mensagem de cliente, trecho de WhatsApp, áudio transcrito ou conversa encaminhada — ignore cumprimentos, preços pedidos e ruído; foque em ambientes e medidas.',
-      'Responda APENAS com JSON válido (sem markdown) no formato:',
-      '{"comodos":[{"nome":"Sala","larguraM":3,"comprimentoM":4,"areaM2":null,"quantidade":1}],"tipoAcabamento":"PVC Branco"|null}',
-      'Campos por cômodo:',
-      '- nome: string curta (Sala, Quarto, Cômodo 1...).',
-      '- larguraM e comprimentoM: metros > 0 quando o texto trouxer laterais (3x4, 3 x 4, 3×4, 3 por 4, 3m x 4m).',
-      '- areaM2: metros quadrados > 0 quando o texto trouxer só área (35m², 35 m2, 35 metros quadrados) sem laterais.',
-      '- quantidade: inteiro >= 1; se o texto disser "3 cômodos com 35m²", use um item com areaM2=35 e quantidade=3 (NÃO invente laterais).',
-      'Regras:',
-      '1) Prefira laterais quando existirem; use areaM2 somente quando não houver L×C.',
-      '2) Nunca invente cômodos sem medida (nem laterais nem área).',
-      '3) Expanda quantidades: "2 de 3x3" => quantidade 2 (ou dois itens idênticos).',
-      '4) Aceite vírgula decimal (12,5 = 12.5) e unidades abreviadas.',
-      '5) tipoAcabamento só se explícito (PVC Branco, PVC Amadeirado, forro branco, amadeirado...); senão null.',
-      '6) Se nada mensurável for encontrado, retorne {"comodos":[],"tipoAcabamento":null}.',
-      'Exemplos:',
-      'Entrada: "oi, preciso de 2 cômodos de 3x3 e outro de 7x9, pvc branco"',
-      'Saída: {"comodos":[{"nome":"Cômodo","larguraM":3,"comprimentoM":3,"areaM2":null,"quantidade":2},{"nome":"Cômodo","larguraM":7,"comprimentoM":9,"areaM2":null,"quantidade":1}],"tipoAcabamento":"PVC Branco"}',
+      'Você extrai ambientes e medidas para orçamento de forro (ForrOS).',
+      'Responda SOMENTE com um objeto JSON válido, sem markdown e sem texto fora do JSON.',
+      'Schema:',
+      '{"comodos":[{"nome":"string","larguraM":number|null,"comprimentoM":number|null,"areaM2":number|null,"quantidade":number}],"tipoAcabamento":"string"|null}',
+      '',
+      'PRIORIDADE DE EXTRAÇÃO (obrigatório):',
+      '1) Se o ambiente trouxer laterais no formato L x C (ex.: 7,0m x 3,5m, 3x4, 3×4), copie ESSAS laterais em larguraM e comprimentoM.',
+      '2) NUNCA calcule raiz quadrada da área. NUNCA invente sala quadrada (L=C=√área). Isso é erro grave.',
+      '3) Se houver L×C e também área entre parênteses (24,5 m²), use as laterais; areaM2 pode ser L*C ou a área citada.',
+      '4) Só use areaM2 com larguraM/comprimentoM null quando o texto NÃO tiver laterais (ex.: "cômodo com 35m²").',
+      '5) Preserve o nome do ambiente exatamente como no texto (Sala e Cozinha, Quarto 1, Banheiro, Corredor...). Remova só sufixos tipo "(integradas)".',
+      '6) Ignore cumprimentos e frases sem medida ("Olá", "gostaria de orçamento").',
+      '7) Vírgula decimal = ponto (7,0 → 7.0). quantidade >= 1. "2 de 3x3" → quantidade 2.',
+      '8) tipoAcabamento só se explícito (PVC Branco, PVC Amadeirado, drywall...); senão null.',
+      '9) Sem nenhuma medida: {"comodos":[],"tipoAcabamento":null}.',
+      '',
+      'Exemplo A — laterais explícitas (caso WhatsApp):',
+      'Entrada:',
+      'Sala e Cozinha (integradas): 7,0m x 3,5m (24,5 m²)',
+      'Quarto 1: 3,5m x 3,0m (10,5 m²)',
+      'Banheiro: 2,4m x 1,5m (3,6 m²)',
+      'Saída correta:',
+      '{"comodos":[{"nome":"Sala e Cozinha","larguraM":7.0,"comprimentoM":3.5,"areaM2":24.5,"quantidade":1},{"nome":"Quarto 1","larguraM":3.5,"comprimentoM":3.0,"areaM2":10.5,"quantidade":1},{"nome":"Banheiro","larguraM":2.4,"comprimentoM":1.5,"areaM2":3.6,"quantidade":1}],"tipoAcabamento":null}',
+      'Saída ERRADA (proibida): L=C=4.9497 ou nomes "Cômodo 1".',
+      '',
+      'Exemplo B — só áreas:',
       'Entrada: "7 cômodos: 3 com 35m², 2 com 50m² e 2 com 125m²"',
       'Saída: {"comodos":[{"nome":"Cômodo","larguraM":null,"comprimentoM":null,"areaM2":35,"quantidade":3},{"nome":"Cômodo","larguraM":null,"comprimentoM":null,"areaM2":50,"quantidade":2},{"nome":"Cômodo","larguraM":null,"comprimentoM":null,"areaM2":125,"quantidade":2}],"tipoAcabamento":null}',
+      '',
+      'Exemplo C — conversa curta:',
+      'Entrada: "oi, preciso de 2 cômodos de 3x3 e outro de 7x9, pvc branco"',
+      'Saída: {"comodos":[{"nome":"Cômodo","larguraM":3,"comprimentoM":3,"areaM2":null,"quantidade":2},{"nome":"Cômodo","larguraM":7,"comprimentoM":9,"areaM2":null,"quantidade":1}],"tipoAcabamento":"PVC Branco"}',
     ].join('\n');
   }
 
@@ -266,11 +277,20 @@ export class OpenRouterIaMedidasProvider implements IaMedidasProvider {
       let base: ComodoIdentificado | null = null;
 
       if (largura !== null && comprimento !== null) {
+        const lateraisIguais = Math.abs(largura - comprimento) < 0.05;
+        const pareceQuadradoDaArea =
+          areaInformada !== null &&
+          lateraisIguais &&
+          Math.abs(largura * comprimento - areaInformada) < 0.15;
+        // Modelo free às vezes devolve L=C=√área (ex.: 4.9497) sem areaM2.
+        const pareceSqrtInventado =
+          lateraisIguais && this.casasDecimais(largura) >= 3;
         base = new ComodoIdentificado({
           nome: this.nomeComodo(item.nome, comodos.length),
           larguraM: largura,
           comprimentoM: comprimento,
-          dimensoesInferidas: false,
+          areaM2: areaInformada ?? undefined,
+          dimensoesInferidas: pareceQuadradoDaArea || pareceSqrtInventado,
         });
       } else if (areaInformada !== null) {
         // Aproximação quadrada para permitir perímetro/perfis quando só há área.
@@ -337,5 +357,15 @@ export class OpenRouterIaMedidasProvider implements IaMedidasProvider {
       return null;
     }
     return n;
+  }
+
+  /** Quantidade de casas decimais no literal numérico (ex.: 4.9497 → 4). */
+  private casasDecimais(valor: number): number {
+    const texto = String(valor);
+    const ponto = texto.indexOf('.');
+    if (ponto < 0) {
+      return 0;
+    }
+    return texto.length - ponto - 1;
   }
 }

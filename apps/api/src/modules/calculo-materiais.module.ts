@@ -7,7 +7,6 @@ import { ItemCalculoEntity } from '../entities/item-calculo.entity';
 import { CalculoMateriaisRepository } from '../repositories/calculo-materiais.repository';
 import { CalculoMateriaisContract } from '../services/contracts/calculo-materiais.contract';
 import { CalculoMateriaisService } from '../services/calculo-materiais.service';
-import { HeuristicoIaMedidasProvider } from '../services/ia/heuristico-ia-medidas.provider';
 import { OpenRouterIaMedidasProvider } from '../services/ia/openrouter-ia-medidas.provider';
 import { IaMedidasService } from '../services/ia-medidas.service';
 import { ProdutoModule } from './produto.module';
@@ -27,7 +26,6 @@ import { ProdutoModule } from './produto.module';
     CalculoMateriaisRepository,
     IaMedidasService,
     OpenRouterIaMedidasProvider,
-    HeuristicoIaMedidasProvider,
     {
       provide: CalculoMateriaisContract,
       useExisting: CalculoMateriaisService,
