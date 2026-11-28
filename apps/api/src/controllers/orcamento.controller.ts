@@ -88,7 +88,7 @@ export class OrcamentoController {
   @ApiOperation({
     summary: 'Alterar orçamento',
     description:
-      'Atualiza dados do cliente, mão de obra, desconto ou validade. Permitido apenas antes da aprovação e sem agendamento.',
+      'Atualiza dados do cliente, cálculo de materiais, valores, validade ou situação em qualquer estado.',
   })
   @ApiOkResponse({ type: OrcamentoResponseDto })
   atualizar(
@@ -154,8 +154,9 @@ export class OrcamentoController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
-    summary: 'Excluir rascunho de orçamento',
-    description: 'Apenas rascunhos podem ser excluídos fisicamente do sistema.',
+    summary: 'Excluir orçamento',
+    description:
+      'Permite excluir orçamento em qualquer estado, desde que não possua agendamento ativo vinculado.',
   })
   @ApiNoContentResponse({ description: 'Orçamento excluído com sucesso' })
   excluir(@Param('id') id: string) {

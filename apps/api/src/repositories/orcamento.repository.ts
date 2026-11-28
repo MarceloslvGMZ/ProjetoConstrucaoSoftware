@@ -107,22 +107,43 @@ export class OrcamentoRepository {
     }
 
     if (filtros.periodoInicial) {
-      const dataInicial = new Date(filtros.periodoInicial);
-      qb.andWhere('COALESCE(o.data_emissao, o.criado_em) >= :inicio', {
-        inicio: dataInicial,
-      });
+      const dataInicial = this.parseInicioDia(filtros.periodoInicial);
+      if (dataInicial) {
+        qb.andWhere('COALESCE(o.data_emissao, o.criado_em) >= :inicio', {
+          inicio: dataInicial,
+        });
+      }
     }
 
     if (filtros.periodoFinal) {
-      const dataFinal = new Date(filtros.periodoFinal);
-      dataFinal.setHours(23, 59, 59, 999);
-      qb.andWhere('COALESCE(o.data_emissao, o.criado_em) <= :fim', {
-        fim: dataFinal,
-      });
+      const dataFinal = this.parseFimDia(filtros.periodoFinal);
+      if (dataFinal) {
+        qb.andWhere('COALESCE(o.data_emissao, o.criado_em) <= :fim', {
+          fim: dataFinal,
+        });
+      }
     }
 
     const rows = await qb.getMany();
     return Promise.all(rows.map((r) => this.hydrate(r)));
+  }
+
+  private parseInicioDia(valor: string): Date | null {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+      const [y, m, d] = valor.split('-').map(Number);
+      return new Date(y, m - 1, d, 0, 0, 0, 0);
+    }
+    const parsed = new Date(valor);
+    return isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  private parseFimDia(valor: string): Date | null {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+      const [y, m, d] = valor.split('-').map(Number);
+      return new Date(y, m - 1, d, 23, 59, 59, 999);
+    }
+    const parsed = new Date(valor);
+    return isNaN(parsed.getTime()) ? null : parsed;
   }
 
   async update(orcamento: Orcamento): Promise<Orcamento> {

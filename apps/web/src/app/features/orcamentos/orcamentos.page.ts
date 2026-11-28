@@ -1,6 +1,7 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { Subject, Subscription, catchError, debounceTime, of, switchMap } from 'rxjs';
 import { mensagemErroApi } from '../../core/auth/api-error';
 import { formatCurrency, formatDate, statusTone } from '../../core/format';
 import { PageHeader } from '../../layout/page-header/page-header';
@@ -29,9 +30,12 @@ import { OrcamentoDto, OrcamentosApi, SituacaoOrcamento } from './orcamentos.api
   templateUrl: './orcamentos.page.html',
   styleUrl: './orcamentos.page.css',
 })
-export class OrcamentosPage implements OnInit {
+export class OrcamentosPage implements OnInit, OnDestroy {
   private readonly api = inject(OrcamentosApi);
   private readonly router = inject(Router);
+  private readonly filtroTexto$ = new Subject<void>();
+  private readonly busca$ = new Subject<void>();
+  private readonly subs = new Subscription();
 
   readonly money = formatCurrency;
   readonly date = formatDate;
@@ -58,31 +62,60 @@ export class OrcamentosPage implements OnInit {
   readonly excluirId = signal<string | null>(null);
 
   ngOnInit(): void {
+    this.subs.add(
+      this.filtroTexto$.pipe(debounceTime(300)).subscribe(() => {
+        this.busca$.next();
+      }),
+    );
+
+    this.subs.add(
+      this.busca$
+        .pipe(
+          switchMap(() => {
+            this.carregando.set(true);
+            this.erro.set(null);
+            const num =
+              this.numero !== '' && this.numero !== null && this.numero !== undefined
+                ? Number(this.numero)
+                : undefined;
+            return this.api
+              .listar({
+                numero: num !== undefined && !Number.isNaN(num) ? num : undefined,
+                cliente: this.cliente || undefined,
+                periodoInicial: this.periodoInicial || undefined,
+                periodoFinal: this.periodoFinal || undefined,
+                situacao: this.situacao || undefined,
+              })
+              .pipe(
+                catchError((err) => {
+                  this.erro.set(mensagemErroApi(err));
+                  return of(null);
+                }),
+              );
+          }),
+        )
+        .subscribe((res) => {
+          this.carregando.set(false);
+          if (res) {
+            this.lista.set(res.orcamentos);
+            this.total.set(res.total);
+          }
+        }),
+    );
+
     this.carregar();
   }
 
+  ngOnDestroy(): void {
+    this.subs.unsubscribe();
+  }
+
   carregar(): void {
-    this.carregando.set(true);
-    this.erro.set(null);
-    this.api
-      .listar({
-        numero: this.numero ? Number(this.numero) : undefined,
-        cliente: this.cliente || undefined,
-        periodoInicial: this.periodoInicial || undefined,
-        periodoFinal: this.periodoFinal || undefined,
-        situacao: this.situacao || undefined,
-      })
-      .subscribe({
-        next: (res) => {
-          this.lista.set(res.orcamentos);
-          this.total.set(res.total);
-          this.carregando.set(false);
-        },
-        error: (err) => {
-          this.carregando.set(false);
-          this.erro.set(mensagemErroApi(err));
-        },
-      });
+    this.busca$.next();
+  }
+
+  aoAlterarFiltroTexto(): void {
+    this.filtroTexto$.next();
   }
 
   limpar(): void {
@@ -94,12 +127,19 @@ export class OrcamentosPage implements OnInit {
     this.carregar();
   }
 
+  podeExcluir(o: OrcamentoDto): boolean {
+    return !o.possuiAgendamento;
+  }
+
   editar(id: string): void {
     void this.router.navigate(['/orcamentos', id]);
   }
 
-  pedirExcluir(id: string): void {
-    this.excluirId.set(id);
+  pedirExcluir(o: OrcamentoDto): void {
+    if (!this.podeExcluir(o)) {
+      return;
+    }
+    this.excluirId.set(o.id);
   }
 
   confirmarExcluir(): void {

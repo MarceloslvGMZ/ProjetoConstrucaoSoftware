@@ -79,24 +79,52 @@ export class AgendamentoRepository {
     }
 
     if (filtros.data) {
-      const dataFiltroStr = filtros.data.split('T')[0];
-      qb.andWhere('DATE(a.data_inicio) = :dia', { dia: dataFiltroStr });
+      const inicioDia = this.parseInicioDia(filtros.data);
+      const fimDia = this.parseFimDia(filtros.data);
+      if (inicioDia && fimDia) {
+        qb.andWhere('a.data_inicio >= :inicioDia AND a.data_inicio <= :fimDia', {
+          inicioDia,
+          fimDia,
+        });
+      }
     }
 
     if (filtros.dataInicio) {
-      qb.andWhere('a.data_inicio >= :inicio', {
-        inicio: new Date(filtros.dataInicio),
-      });
+      const inicio = this.parseInicioDia(filtros.dataInicio);
+      if (inicio) {
+        qb.andWhere('a.data_inicio >= :inicio', { inicio });
+      }
     }
 
     if (filtros.dataFim) {
-      const fim = new Date(filtros.dataFim);
-      fim.setHours(23, 59, 59, 999);
-      qb.andWhere('a.data_inicio <= :fim', { fim });
+      const fim = this.parseFimDia(filtros.dataFim);
+      if (fim) {
+        qb.andWhere('a.data_inicio <= :fim', { fim });
+      }
     }
+
+    qb.orderBy('a.data_inicio', 'ASC');
 
     const rows = await qb.getMany();
     return Promise.all(rows.map((r) => this.hydrate(r)));
+  }
+
+  private parseInicioDia(valor: string): Date | null {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+      const [y, m, d] = valor.split('-').map(Number);
+      return new Date(y, m - 1, d, 0, 0, 0, 0);
+    }
+    const parsed = new Date(valor);
+    return isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  private parseFimDia(valor: string): Date | null {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+      const [y, m, d] = valor.split('-').map(Number);
+      return new Date(y, m - 1, d, 23, 59, 59, 999);
+    }
+    const parsed = new Date(valor);
+    return isNaN(parsed.getTime()) ? null : parsed;
   }
 
   async update(agendamento: Agendamento): Promise<Agendamento> {

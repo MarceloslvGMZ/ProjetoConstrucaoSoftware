@@ -41,7 +41,7 @@ describe('OrcamentoService (CU06 – Emitir Orçamento)', () => {
   });
 
   describe('criar', () => {
-    it('deve concretizar o orçamento a partir do cálculo de materiais sob encomenda', async () => {
+    it('deve concretizar o orçamento a partir do cálculo de materiais sob encomenda sem exigir CPF', async () => {
       const dto: CreateOrcamentoDto = {
         calculoMateriaisId: 'calc-pvc-001',
         cliente: {
@@ -73,12 +73,65 @@ describe('OrcamentoService (CU06 – Emitir Orçamento)', () => {
       expect(orcamento.historico[0].acao).toBe('CRIACAO');
     });
 
+    it('deve aceitar CPF válido quando preenchido', async () => {
+      const orcamento = await service.criar(
+        {
+          calculoMateriaisId: 'calc-pvc-001',
+          cliente: {
+            nome: 'Maria Oliveira',
+            telefone: '(11) 98765-4321',
+            enderecoObra: 'Rua A, 10',
+            cpfCnpj: '529.982.247-25',
+          },
+          valorMaoDeObra: 400,
+        },
+        usuarioMock,
+      );
+
+      expect(orcamento.cliente.cpfCnpj).toBe('529.982.247-25');
+    });
+
+    it('deve rejeitar telefone com formato inválido', async () => {
+      await expect(
+        service.criar(
+          {
+            calculoMateriaisId: 'calc-pvc-001',
+            cliente: {
+              nome: 'Teste Telefone',
+              telefone: 'abc-1234',
+              enderecoObra: 'Rua Teste',
+            },
+            valorMaoDeObra: 500,
+          },
+          usuarioMock,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('deve rejeitar CPF com formato ou dígitos verificadores inválidos', async () => {
+      await expect(
+        service.criar(
+          {
+            calculoMateriaisId: 'calc-pvc-001',
+            cliente: {
+              nome: 'Teste CPF',
+              telefone: '(11) 98765-4321',
+              enderecoObra: 'Rua Teste',
+              cpfCnpj: '111.111.111-11',
+            },
+            valorMaoDeObra: 500,
+          },
+          usuarioMock,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
     it('deve lançar NotFoundException se o cálculo de materiais não existir', async () => {
       const dto: CreateOrcamentoDto = {
         calculoMateriaisId: 'calc-inexistente',
         cliente: {
           nome: 'Teste',
-          telefone: '12345678',
+          telefone: '(11) 98765-4321',
           enderecoObra: 'Rua Teste',
         },
         valorMaoDeObra: 500,
@@ -94,7 +147,7 @@ describe('OrcamentoService (CU06 – Emitir Orçamento)', () => {
         calculoMateriaisId: 'calc-pvc-001', // valorMateriais = 1450
         cliente: {
           nome: 'Teste',
-          telefone: '12345678',
+          telefone: '(11) 98765-4321',
           enderecoObra: 'Rua Teste',
         },
         valorMaoDeObra: 50, // subtotal = 1500
@@ -107,7 +160,7 @@ describe('OrcamentoService (CU06 – Emitir Orçamento)', () => {
     });
   });
 
-  describe('fluxo de aprovação e bloqueio', () => {
+  describe('edição, aprovação e exclusão', () => {
     it('deve permitir aprovar orçamento emitido e disponibilizá-lo para agendamento', async () => {
       const orcamentoCriado = await service.criar(
         {
@@ -129,13 +182,13 @@ describe('OrcamentoService (CU06 – Emitir Orçamento)', () => {
       expect(disponiveis.some((o) => o.id === aprovado.id)).toBe(true);
     });
 
-    it('deve impedir alteração de orçamento quando já possui agendamento de serviço', async () => {
+    it('deve permitir alterar orçamento independente do estado e atualizar cálculo de materiais', async () => {
       const orcamentoCriado = await service.criar(
         {
           calculoMateriaisId: 'calc-pvc-001',
           cliente: {
-            nome: 'Cliente com Agendamento',
-            telefone: '11999998888',
+            nome: 'Cliente Aprovado',
+            telefone: '(11) 99999-8888',
             enderecoObra: 'Rua Central, 50',
           },
           valorMaoDeObra: 500,
@@ -143,24 +196,33 @@ describe('OrcamentoService (CU06 – Emitir Orçamento)', () => {
         usuarioMock,
       );
 
+      await service.aprovar(orcamentoCriado.id, usuarioMock);
       await service.marcarAgendamentoVinculado(orcamentoCriado.id, true);
 
-      await expect(
-        service.atualizar(
-          orcamentoCriado.id,
-          { valorMaoDeObra: 700 },
-          usuarioMock,
-        ),
-      ).rejects.toThrow(BadRequestException);
+      const atualizado = await service.atualizar(
+        orcamentoCriado.id,
+        {
+          calculoMateriaisId: 'calc-drywall-002',
+          valorMaoDeObra: 700,
+          situacao: SituacaoOrcamento.CANCELADO,
+        },
+        usuarioMock,
+      );
+
+      expect(atualizado.calculoMateriaisId).toBe('calc-drywall-002');
+      expect(atualizado.tipoServico).toBe('Drywall Rebaixamento');
+      expect(atualizado.valorMateriais).toBe(2890.0);
+      expect(atualizado.valorTotal).toBe(3590.0);
+      expect(atualizado.situacao).toBe(SituacaoOrcamento.CANCELADO);
     });
 
-    it('não deve permitir exclusão de orçamento emitido', async () => {
+    it('deve permitir exclusão de orçamento independente do estado quando não possui agendamento', async () => {
       const orcamentoCriado = await service.criar(
         {
           calculoMateriaisId: 'calc-pvc-001',
           cliente: {
             nome: 'Cliente Emitido',
-            telefone: '11999998888',
+            telefone: '(11) 99999-8888',
             enderecoObra: 'Rua Central, 50',
           },
           valorMaoDeObra: 500,
@@ -168,6 +230,30 @@ describe('OrcamentoService (CU06 – Emitir Orçamento)', () => {
         },
         usuarioMock,
       );
+
+      await service.aprovar(orcamentoCriado.id, usuarioMock);
+      await expect(service.excluir(orcamentoCriado.id)).resolves.toBeUndefined();
+      await expect(service.buscarPorId(orcamentoCriado.id)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('não deve permitir exclusão de orçamento que possui agendamento ativo', async () => {
+      const orcamentoCriado = await service.criar(
+        {
+          calculoMateriaisId: 'calc-pvc-001',
+          cliente: {
+            nome: 'Cliente Agendado',
+            telefone: '(11) 99999-8888',
+            enderecoObra: 'Rua Central, 50',
+          },
+          valorMaoDeObra: 500,
+          emitirImediatamente: true,
+        },
+        usuarioMock,
+      );
+
+      await service.marcarAgendamentoVinculado(orcamentoCriado.id, true);
 
       await expect(service.excluir(orcamentoCriado.id)).rejects.toThrow(
         BadRequestException,

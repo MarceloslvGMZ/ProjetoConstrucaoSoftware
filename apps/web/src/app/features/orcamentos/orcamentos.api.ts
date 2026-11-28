@@ -97,10 +97,12 @@ export class OrcamentosApi {
   atualizar(
     id: string,
     body: {
+      calculoMateriaisId?: string;
       cliente?: ClienteOrcamentoDto;
       valorMaoDeObra?: number;
       valorDesconto?: number;
       validadeDias?: number;
+      situacao?: SituacaoOrcamento;
     },
   ): Observable<OrcamentoDto> {
     return this.http.patch<OrcamentoDto>(apiUrl(`/orcamentos/${id}`), body);

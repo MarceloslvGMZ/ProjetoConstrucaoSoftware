@@ -25,19 +25,52 @@
           <app-button type="button" variant="ghost" (clicked)="mesProximo()">›</app-button>
         </div>
       </div>
-      <label class="dia-filtro">
-        Selecionar dia
-        <input
-          type="date"
-          [value]="diaSelecionado() ?? ''"
-          (change)="selecionarDia($any($event.target).value)"
-        />
-      </label>
-      @if (diaSelecionado()) {
-        <app-button type="button" variant="ghost" (clicked)="selecionarDia('')">
-          Limpar dia
-        </app-button>
-      }
+
+      <div class="week__filters">
+        <label class="dia-filtro">
+          Selecionar dia
+          <input
+            type="date"
+            [value]="diaSelecionado() ?? ''"
+            (input)="selecionarDia($any($event.target).value)"
+            (change)="selecionarDia($any($event.target).value)"
+          />
+        </label>
+
+        <label class="dia-filtro">
+          Cliente
+          <input
+            type="text"
+            [(ngModel)]="filtroCliente"
+            (ngModelChange)="aoAlterarFiltroTexto()"
+            name="filtroCliente"
+            placeholder="Nome do cliente"
+          />
+        </label>
+
+        <label class="dia-filtro">
+          Situação
+          <select
+            [(ngModel)]="filtroSituacao"
+            (ngModelChange)="carregar()"
+            name="filtroSituacao"
+          >
+            <option value="">Todas as situações</option>
+            @for (s of situacoes; track s) {
+              <option [value]="s">{{ s }}</option>
+            }
+          </select>
+        </label>
+
+        <div class="week__actions">
+          <app-button type="button" (clicked)="carregar()">Filtrar</app-button>
+          @if (diaSelecionado() || filtroCliente || filtroSituacao) {
+            <app-button type="button" variant="ghost" (clicked)="limparFiltros()">
+              Limpar
+            </app-button>
+          }
+        </div>
+      </div>
     </section>
 
     <section class="surface-card commits">
@@ -59,19 +92,32 @@
         <ul class="commit-list">
           @for (a of lista(); track a.id) {
             <li class="commit-item" [class.commit-item--attention]="a.situacao === 'Cancelado' || a.situacao === 'Agendado'">
-              <div class="commit-item__time">{{ hora(a.dataInicio) }}</div>
+              <div class="commit-item__time">
+                <span>{{ hora(a.dataInicio) }}</span>
+                <small>{{ diaCurto(a.dataInicio) }}</small>
+              </div>
               <div class="commit-item__bar" aria-hidden="true"></div>
               <div class="commit-item__body">
                 <strong>{{ a.tipoServico }} — {{ a.clienteNome }}</strong>
                 <p>{{ a.enderecoObra }}</p>
-                <p class="muted">#ORC-{{ a.numeroOrcamento }}</p>
+                <p class="muted">#ORC-{{ a.numeroOrcamento }} · {{ money(a.valorAcordado) }}</p>
               </div>
               <app-status-badge [label]="a.situacao" [tone]="tone(a.situacao)" />
               <div class="commit-item__actions">
                 <app-button type="button" variant="secondary" (clicked)="abrirEditar(a)">
                   Alterar
                 </app-button>
-                <app-button type="button" variant="destructive" (clicked)="excluirId.set(a.id)">
+                <app-button
+                  type="button"
+                  variant="destructive"
+                  [disabled]="!podeExcluir(a)"
+                  [attr.title]="
+                    podeExcluir(a)
+                      ? 'Excluir agendamento'
+                      : 'Não é permitido excluir agendamentos Em Andamento ou Concluído'
+                  "
+                  (clicked)="pedirExcluir(a)"
+                >
                   Excluir
                 </app-button>
               </div>
@@ -89,27 +135,34 @@
   [title]="editando() ? 'Editar compromisso' : 'Novo serviço'"
   [description]="
     editando()
-      ? 'Atualize data, descrição ou situação do agendamento.'
+      ? 'Atualize os dados do agendamento, cliente, materiais ou situação.'
       : 'Importe um orçamento aprovado e defina os dados do agendamento.'
   "
-  (closed)="dialogAberto.set(false)"
+  (closed)="cancelarEdicao()"
 >
   @if (erroForm(); as e) {
     <app-alert tone="attention">{{ e }}</app-alert>
   }
   <form class="form" [formGroup]="form" (ngSubmit)="salvar()">
+    <div class="dialog-top-actions">
+      <app-button type="button" variant="secondary" (clicked)="cancelarEdicao()">
+        Voltar
+      </app-button>
+    </div>
+
     @if (!editando()) {
       <app-form-field
-        label="ID do orçamento ou nome do cliente"
+        label="Orçamento aprovado"
         forId="ag-orc"
         help="Somente orçamentos aprovados estão disponíveis."
+        [error]="erroCampo('orcamentoId')"
       >
         <select
           id="ag-orc"
           formControlName="orcamentoId"
           (change)="onOrcamentoChange($any($event.target).value)"
         >
-          <option value="">Digite o ID ou o nome do cliente</option>
+          <option value="">Selecione um orçamento aprovado</option>
           @for (o of aprovados(); track o.id) {
             <option [value]="o.id">
               #{{ o.numero }} — {{ o.cliente.nome }} ({{ money(o.valorTotal) }})
@@ -125,14 +178,16 @@
           <p>{{ o.tipoServico }} · {{ money(o.valorTotal) }}</p>
         </div>
       }
-    }
+    } @else {
+      <div class="form-row">
+        <app-form-field
+          label="Cliente"
+          forId="ag-cliente"
+          [error]="erroCampo('clienteNome')"
+        >
+          <input id="ag-cliente" formControlName="clienteNome" />
+        </app-form-field>
 
-    <div class="form-row">
-      <app-form-field label="Data agendada" forId="ag-inicio">
-        <input id="ag-inicio" type="datetime-local" formControlName="dataInicio" />
-      </app-form-field>
-
-      @if (editando()) {
         <app-form-field label="Situação" forId="ag-sit">
           <select id="ag-sit" formControlName="situacao">
             @for (s of situacoes; track s) {
@@ -140,15 +195,102 @@
             }
           </select>
         </app-form-field>
-      }
+      </div>
+
+      <app-form-field
+        label="Endereço da obra"
+        forId="ag-end"
+        [error]="erroCampo('enderecoObra')"
+      >
+        <input id="ag-end" formControlName="enderecoObra" />
+      </app-form-field>
+    }
+
+    <div class="form-row">
+      <app-form-field
+        label="Telefone"
+        forId="ag-tel"
+        help="Formato: (11) 98765-4321"
+        [error]="erroCampo('clienteTelefone')"
+      >
+        <input
+          id="ag-tel"
+          type="tel"
+          formControlName="clienteTelefone"
+          placeholder="(11) 98765-4321"
+          maxlength="15"
+          (input)="aoDigitarTelefone($event)"
+        />
+      </app-form-field>
+
+      <app-form-field
+        label="CPF/CNPJ (opcional)"
+        forId="ag-doc"
+        help="Opcional. Se informado, deve ser válido."
+        [error]="erroCampo('clienteCpfCnpj')"
+      >
+        <input
+          id="ag-doc"
+          formControlName="clienteCpfCnpj"
+          placeholder="000.000.000-00"
+          maxlength="18"
+          (input)="aoDigitarCpfCnpj($event)"
+        />
+      </app-form-field>
     </div>
 
-    <app-form-field label="Descrição do serviço" forId="ag-desc">
+    <div class="form-row">
+      <app-form-field
+        label="Data agendada"
+        forId="ag-inicio"
+        [error]="erroCampo('dataInicio')"
+      >
+        <input id="ag-inicio" type="datetime-local" formControlName="dataInicio" />
+      </app-form-field>
+
+      <app-form-field label="Previsão de término (opcional)" forId="ag-fim">
+        <input id="ag-fim" type="datetime-local" formControlName="dataFimPrevisao" />
+      </app-form-field>
+    </div>
+
+    <app-form-field label="Equipe ou instalador (opcional)" forId="ag-equipe">
+      <input id="ag-equipe" formControlName="equipeOuInstalador" placeholder="Ex.: Equipe Alpha" />
+    </app-form-field>
+
+    <app-form-field
+      label="Descrição do serviço"
+      forId="ag-desc"
+      [error]="erroCampo('descricaoServico')"
+    >
       <textarea id="ag-desc" formControlName="descricaoServico" rows="3"></textarea>
     </app-form-field>
 
-    <div dialogActions>
-      <app-button type="button" variant="secondary" (clicked)="dialogAberto.set(false)">
+    @if (editando(); as ed) {
+      <div class="resumo">
+        <div class="resumo__head">
+          <strong>Materiais do cálculo ({{ ed.tipoServico }} · {{ money(ed.valorAcordado) }})</strong>
+          <app-button
+            type="button"
+            variant="secondary"
+            (clicked)="alterarCalculoMateriais()"
+          >
+            Alterar cálculo de materiais
+          </app-button>
+        </div>
+        @if (ed.materiaisResumo?.length) {
+          <ul class="materiais-list">
+            @for (m of ed.materiaisResumo; track $index) {
+              <li>{{ m.descricao }} — {{ m.quantidade }} {{ m.unidade }}</li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">Nenhum material listado.</p>
+        }
+      </div>
+    }
+
+    <div class="form-actions">
+      <app-button type="button" (clicked)="cancelarEdicao()">
         Cancelar
       </app-button>
       <app-button type="submit" [loading]="salvando()">
