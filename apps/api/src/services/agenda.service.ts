@@ -87,7 +87,9 @@ export class AgendaService {
 
     // 3. Validação de telefone e documento
     const telefone = (
-      dto.clienteTelefone?.trim() || orcamento.cliente.telefone
+      dto.clienteTelefone?.trim() ||
+      orcamento.cliente.telefone ||
+      ''
     ).trim();
     this.validarTelefone(telefone);
 

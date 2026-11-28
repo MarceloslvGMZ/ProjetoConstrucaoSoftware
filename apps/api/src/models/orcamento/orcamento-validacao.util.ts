@@ -130,6 +130,35 @@ export function IsTelefoneBr(validationOptions?: ValidationOptions) {
   };
 }
 
+export function IsTelefoneBrOpcional(validationOptions?: ValidationOptions) {
+  return function (object: object, propertyName: string) {
+    registerDecorator({
+      name: 'isTelefoneBrOpcional',
+      target: object.constructor,
+      propertyName,
+      options: {
+        message:
+          'Telefone inválido. Informe com DDD no formato (XX) XXXXX-XXXX ou (XX) XXXX-XXXX',
+        ...validationOptions,
+      },
+      validator: {
+        validate(value: unknown): boolean {
+          if (value === undefined || value === null) {
+            return true;
+          }
+          if (typeof value !== 'string') {
+            return false;
+          }
+          if (value.trim() === '') {
+            return true;
+          }
+          return validarTelefoneBr(value);
+        },
+      },
+    });
+  };
+}
+
 export function IsCpfCnpjOpcional(validationOptions?: ValidationOptions) {
   return function (object: object, propertyName: string) {
     registerDecorator({

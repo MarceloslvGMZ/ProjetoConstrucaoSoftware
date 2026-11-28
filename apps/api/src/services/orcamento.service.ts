@@ -52,7 +52,7 @@ export class OrcamentoService {
       });
     }
 
-    // 1.1 Validar formato de telefone e CPF/CNPJ (opcional)
+    // 1.1 Validar formato de telefone e CPF/CNPJ (ambos opcionais)
     this.validarContatoCliente(dto.cliente.telefone, dto.cliente.cpfCnpj);
 
     // 2. Validação financeira (RN05)
@@ -112,9 +112,9 @@ export class OrcamentoService {
       calculoMateriaisId: calculo.id,
       cliente: new ClienteOrcamento({
         nome: dto.cliente.nome.trim(),
-        telefone: dto.cliente.telefone.trim(),
+        telefone: dto.cliente.telefone?.trim() || undefined,
         enderecoObra: dto.cliente.enderecoObra.trim(),
-        cpfCnpj: dto.cliente.cpfCnpj?.trim(),
+        cpfCnpj: dto.cliente.cpfCnpj?.trim() || undefined,
       }),
       tipoServico: calculo.tipoServico,
       descricaoObra: calculo.descricaoAmbientes,
@@ -204,7 +204,9 @@ export class OrcamentoService {
 
     if (dto.cliente) {
       const telefoneAtualizado =
-        dto.cliente.telefone?.trim() ?? orcamento.cliente.telefone;
+        dto.cliente.telefone !== undefined
+          ? dto.cliente.telefone.trim() || undefined
+          : orcamento.cliente.telefone;
       const cpfAtualizado =
         dto.cliente.cpfCnpj !== undefined
           ? dto.cliente.cpfCnpj.trim() || undefined
@@ -477,8 +479,9 @@ export class OrcamentoService {
     );
   }
 
-  private validarContatoCliente(telefone: string, cpfCnpj?: string): void {
-    if (!validarTelefoneBr(telefone)) {
+  private validarContatoCliente(telefone?: string, cpfCnpj?: string): void {
+    const tel = telefone?.trim();
+    if (tel && !validarTelefoneBr(tel)) {
       throw new BadRequestException({
         campo: 'cliente.telefone',
         motivo:

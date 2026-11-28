@@ -173,7 +173,7 @@
 
       @if (orcamentoEscolhido(); as o) {
         <div class="resumo">
-          <p><strong>{{ o.cliente.nome }}</strong> · {{ o.cliente.telefone }}</p>
+          <p><strong>{{ o.cliente.nome }}</strong>@if (o.cliente.telefone) { · {{ o.cliente.telefone }} }</p>
           <p>{{ o.cliente.enderecoObra }}</p>
           <p>{{ o.tipoServico }} · {{ money(o.valorTotal) }}</p>
         </div>

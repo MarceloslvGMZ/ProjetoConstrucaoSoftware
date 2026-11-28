@@ -12,7 +12,7 @@ export type SituacaoOrcamento =
 
 export interface ClienteOrcamentoDto {
   nome: string;
-  telefone: string;
+  telefone?: string;
   enderecoObra: string;
   cpfCnpj?: string;
 }

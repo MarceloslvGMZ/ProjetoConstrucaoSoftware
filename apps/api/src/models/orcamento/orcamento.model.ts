@@ -14,13 +14,13 @@ export enum SituacaoOrcamento {
  */
 export class ClienteOrcamento {
   nome!: string;
-  telefone!: string;
+  telefone?: string;
   enderecoObra!: string;
   cpfCnpj?: string;
 
   constructor(data: {
     nome: string;
-    telefone: string;
+    telefone?: string;
     enderecoObra: string;
     cpfCnpj?: string;
   }) {

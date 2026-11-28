@@ -72,7 +72,7 @@ export class OrcamentoFormPage implements OnInit {
   readonly form = this.fb.nonNullable.group({
     calculoMateriaisId: ['', Validators.required],
     nome: ['', Validators.required],
-    telefone: ['', [Validators.required, telefoneBrValidator]],
+    telefone: ['', [telefoneBrValidator]],
     enderecoObra: ['', Validators.required],
     cpfCnpj: ['', [cpfCnpjOpcionalValidator]],
     valorMaoDeObra: [0, [Validators.required, Validators.min(0)]],
@@ -192,7 +192,7 @@ export class OrcamentoFormPage implements OnInit {
     this.form.reset({
       calculoMateriaisId: o.calculoMateriaisId,
       nome: o.cliente.nome,
-      telefone: formatarTelefone(o.cliente.telefone),
+      telefone: o.cliente.telefone ? formatarTelefone(o.cliente.telefone) : '',
       enderecoObra: o.cliente.enderecoObra,
       cpfCnpj: o.cliente.cpfCnpj ? formatarCpfCnpj(o.cliente.cpfCnpj) : '',
       valorMaoDeObra: o.valorMaoDeObra,
@@ -288,7 +288,7 @@ export class OrcamentoFormPage implements OnInit {
           calculoMateriaisId: v.calculoMateriaisId,
           cliente: {
             nome: v.nome.trim(),
-            telefone: v.telefone.trim(),
+            telefone: v.telefone.trim() || undefined,
             enderecoObra: v.enderecoObra.trim(),
             cpfCnpj: v.cpfCnpj.trim() || undefined,
           },

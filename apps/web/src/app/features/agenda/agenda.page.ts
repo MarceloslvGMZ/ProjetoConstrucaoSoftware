@@ -312,7 +312,9 @@ export class AgendaPage implements OnInit, OnDestroy {
     if (o) {
       this.form.patchValue({
         descricaoServico: o.descricaoObra?.trim() || o.tipoServico,
-        clienteTelefone: formatarTelefone(o.cliente.telefone),
+        clienteTelefone: o.cliente.telefone
+          ? formatarTelefone(o.cliente.telefone)
+          : '',
         clienteCpfCnpj: o.cliente.cpfCnpj
           ? formatarCpfCnpj(o.cliente.cpfCnpj)
           : '',

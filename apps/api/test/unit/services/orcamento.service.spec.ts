@@ -73,6 +73,23 @@ describe('OrcamentoService (CU06 – Emitir Orçamento)', () => {
       expect(orcamento.historico[0].acao).toBe('CRIACAO');
     });
 
+    it('deve permitir criar orçamento sem telefone e sem CPF/CNPJ', async () => {
+      const orcamento = await service.criar(
+        {
+          calculoMateriaisId: 'calc-pvc-001',
+          cliente: {
+            nome: 'João Sem Contato',
+            enderecoObra: 'Rua Sem Telefone, 10',
+          },
+          valorMaoDeObra: 400,
+        },
+        usuarioMock,
+      );
+
+      expect(orcamento.cliente.telefone).toBeUndefined();
+      expect(orcamento.cliente.cpfCnpj).toBeUndefined();
+    });
+
     it('deve aceitar CPF válido quando preenchido', async () => {
       const orcamento = await service.criar(
         {
