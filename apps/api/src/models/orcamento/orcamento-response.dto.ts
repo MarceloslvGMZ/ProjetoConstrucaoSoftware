@@ -5,8 +5,8 @@ export class ClienteOrcamentoResponseDto {
   @ApiProperty({ example: 'Carlos Silva' })
   nome!: string;
 
-  @ApiProperty({ example: '(11) 98765-4321' })
-  telefone!: string;
+  @ApiPropertyOptional({ example: '(11) 98765-4321' })
+  telefone?: string;
 
   @ApiProperty({
     example: 'Rua das Flores, 120, Bairro Jardim, São Paulo - SP',

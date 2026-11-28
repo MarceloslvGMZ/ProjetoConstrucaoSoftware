@@ -12,20 +12,33 @@
   } @else {
     <form class="form" [formGroup]="form" (ngSubmit)="salvar()">
       <app-panel title="Cálculo de origem">
-        <app-form-field label="Cálculo" forId="calc">
-          <select
-            id="calc"
-            formControlName="calculoMateriaisId"
-            (change)="onCalculoChange($any($event.target).value)"
+        <div class="calc-row">
+          <app-form-field
+            label="Cálculo"
+            forId="calc"
+            [error]="erroCampo('calculoMateriaisId')"
           >
-            <option value="">Selecione</option>
-            @for (c of calculos(); track c.id) {
-              <option [value]="c.id">
-                {{ c.tipoAcabamento }} · {{ c.areaTotalM2 }} m² · {{ money(c.valorEstimadoTotal) }}
-              </option>
-            }
-          </select>
-        </app-form-field>
+            <select
+              id="calc"
+              formControlName="calculoMateriaisId"
+              (change)="onCalculoChange($any($event.target).value, true)"
+            >
+              <option value="">Selecione</option>
+              @for (c of calculos(); track c.id) {
+                <option [value]="c.id">
+                  {{ c.tipoAcabamento }} · {{ c.areaTotalM2 }} m² · {{ money(c.valorEstimadoTotal) }}
+                </option>
+              }
+            </select>
+          </app-form-field>
+          <app-button
+            type="button"
+            variant="secondary"
+            (clicked)="alterarCalculoMateriais()"
+          >
+            Alterar cálculo de materiais
+          </app-button>
+        </div>
         @if (calculoSelecionado(); as c) {
           <p class="muted">{{ c.descricaoAmbientes }} · materiais {{ money(c.valorMateriais) }}</p>
         }
@@ -33,32 +46,80 @@
 
       <app-panel title="Dados do cliente">
         <div class="grid-2">
-          <app-form-field label="Nome" forId="nome">
+          <app-form-field label="Nome" forId="nome" [error]="erroCampo('nome')">
             <input id="nome" formControlName="nome" />
           </app-form-field>
-          <app-form-field label="Telefone" forId="tel">
-            <input id="tel" formControlName="telefone" />
+          <app-form-field
+            label="Telefone (opcional)"
+            forId="tel"
+            help="Opcional. Se informado, use o formato (11) 98765-4321."
+            [error]="erroCampo('telefone')"
+          >
+            <input
+              id="tel"
+              type="tel"
+              formControlName="telefone"
+              placeholder="(11) 98765-4321"
+              maxlength="15"
+              (input)="aoDigitarTelefone($event)"
+            />
           </app-form-field>
         </div>
-        <app-form-field label="Endereço da obra" forId="end">
+        <app-form-field
+          label="Endereço da obra"
+          forId="end"
+          [error]="erroCampo('enderecoObra')"
+        >
           <input id="end" formControlName="enderecoObra" />
         </app-form-field>
-        <app-form-field label="CPF/CNPJ (opcional)" forId="doc">
-          <input id="doc" formControlName="cpfCnpj" />
+        <app-form-field
+          label="CPF/CNPJ (opcional)"
+          forId="doc"
+          help="Opcional. Se informado, deve ser um CPF ou CNPJ válido."
+          [error]="erroCampo('cpfCnpj')"
+        >
+          <input
+            id="doc"
+            formControlName="cpfCnpj"
+            placeholder="000.000.000-00"
+            maxlength="18"
+            (input)="aoDigitarCpfCnpj($event)"
+          />
         </app-form-field>
       </app-panel>
 
       <app-panel title="Serviço e valores">
         <div class="grid-2">
-          <app-form-field label="Mão de obra" forId="mo">
+          <app-form-field
+            label="Mão de obra"
+            forId="mo"
+            [error]="erroCampo('valorMaoDeObra')"
+          >
             <input id="mo" type="number" min="0" step="0.01" formControlName="valorMaoDeObra" />
           </app-form-field>
-          <app-form-field label="Desconto" forId="desc">
+          <app-form-field
+            label="Desconto"
+            forId="desc"
+            [error]="erroCampo('valorDesconto')"
+          >
             <input id="desc" type="number" min="0" step="0.01" formControlName="valorDesconto" />
           </app-form-field>
-          <app-form-field label="Validade (dias)" forId="val">
+          <app-form-field
+            label="Validade (dias)"
+            forId="val"
+            [error]="erroCampo('validadeDias')"
+          >
             <input id="val" type="number" min="1" formControlName="validadeDias" />
           </app-form-field>
+          @if (orcamento()) {
+            <app-form-field label="Situação" forId="situacao">
+              <select id="situacao" formControlName="situacao">
+                @for (s of situacoes; track s) {
+                  <option [value]="s">{{ s }}</option>
+                }
+              </select>
+            </app-form-field>
+          }
         </div>
         @if (!orcamento()) {
           <label class="check">
@@ -78,14 +139,14 @@
       </app-panel>
 
       <app-panel title="Materiais">
-        @if (orcamento()?.itens?.length || calculoSelecionado()?.itens?.length) {
+        @if (calculoSelecionado()?.itens?.length || orcamento()?.itens?.length) {
           <div class="table-scroll">
             <table class="data-table">
               <thead>
                 <tr><th>Descrição</th><th>Qtd</th><th>Unidade</th></tr>
               </thead>
               <tbody>
-                @for (i of orcamento()?.itens ?? calculoSelecionado()?.itens ?? []; track $index) {
+                @for (i of calculoSelecionado()?.itens ?? orcamento()?.itens ?? []; track $index) {
                   <tr>
                     <td>{{ i.descricao }}</td>
                     <td>{{ i.quantidade }}</td>
@@ -102,18 +163,7 @@
 
       <div class="actions">
         <app-button type="submit" [loading]="salvando()">Salvar</app-button>
-        @if (orcamento(); as o) {
-          @if (o.situacao === 'Rascunho') {
-            <app-button type="button" variant="secondary" (clicked)="acao('emitir')">Emitir</app-button>
-          }
-          @if (o.situacao === 'Emitido') {
-            <app-button type="button" (clicked)="acao('aprovar')">Aprovar</app-button>
-            <app-button type="button" variant="destructive" (clicked)="acao('reprovar')">Reprovar</app-button>
-          }
-          @if (o.situacao === 'Rascunho' || o.situacao === 'Emitido' || o.situacao === 'Aprovado') {
-            <app-button type="button" variant="ghost" (clicked)="acao('cancelar')">Cancelar</app-button>
-          }
-        }
+        <app-button type="button" (clicked)="cancelarEdicao()">Cancelar</app-button>
       </div>
     </form>
   }

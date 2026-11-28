@@ -1,5 +1,9 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsDateString, IsEnum, IsOptional, IsString } from 'class-validator';
+import {
+  IsCpfCnpjOpcional,
+  IsTelefoneBr,
+} from '../orcamento/orcamento-validacao.util';
 import { SituacaoAgendamento } from './agendamento.model';
 
 /**
@@ -26,7 +30,7 @@ export class UpdateAgendamentoDto {
     { message: 'Data de previsão deve estar em formato ISO válido' },
   )
   @IsOptional()
-  dataFimPrevisao?: string;
+  dataFimPrevisao?: string | null;
 
   @ApiPropertyOptional({
     example: 'Ajuste no cronograma devido a preparação da laje',
@@ -54,10 +58,45 @@ export class UpdateAgendamentoDto {
   situacao?: SituacaoAgendamento;
 
   @ApiPropertyOptional({
+    example: 'Carlos Silva',
+    description: 'Nome atualizado do cliente',
+  })
+  @IsString()
+  @IsOptional()
+  clienteNome?: string;
+
+  @ApiPropertyOptional({
     example: '(11) 91234-5678',
     description: 'Telefone atualizado de contato',
   })
   @IsString()
   @IsOptional()
+  @IsTelefoneBr()
   clienteTelefone?: string;
+
+  @ApiPropertyOptional({
+    example: '123.456.789-00',
+    description: 'CPF ou CNPJ atualizado do cliente (opcional)',
+  })
+  @IsString()
+  @IsOptional()
+  @IsCpfCnpjOpcional()
+  clienteCpfCnpj?: string;
+
+  @ApiPropertyOptional({
+    example: 'Rua das Flores, 120, São Paulo - SP',
+    description: 'Endereço atualizado da obra',
+  })
+  @IsString()
+  @IsOptional()
+  enderecoObra?: string;
+
+  @ApiPropertyOptional({
+    example: 'calc-pvc-001',
+    description:
+      'ID do novo cálculo de materiais para atualizar materiais e valor do serviço',
+  })
+  @IsString()
+  @IsOptional()
+  calculoMateriaisId?: string;
 }

@@ -15,9 +15,16 @@ import {
   OrcamentoAuditLog,
   SituacaoOrcamento,
 } from '../models/orcamento/orcamento.model';
+import {
+  validarCpfCnpj,
+  validarTelefoneBr,
+} from '../models/orcamento/orcamento-validacao.util';
 import { UpdateOrcamentoDto } from '../models/orcamento/update-orcamento.dto';
 import { OrcamentoRepository } from '../repositories/orcamento.repository';
-import { CalculoMateriaisContract } from './contracts/calculo-materiais.contract';
+import {
+  CalculoMateriaisAprovadoDto,
+  CalculoMateriaisContract,
+} from './contracts/calculo-materiais.contract';
 
 /**
  * Camada de negócio do Caso de Uso 06 – Emitir Orçamento.
@@ -44,6 +51,9 @@ export class OrcamentoService {
         motivo: `Cálculo de materiais '${dto.calculoMateriaisId}' não encontrado`,
       });
     }
+
+    // 1.1 Validar formato de telefone e CPF/CNPJ (ambos opcionais)
+    this.validarContatoCliente(dto.cliente.telefone, dto.cliente.cpfCnpj);
 
     // 2. Validação financeira (RN05)
     const valorMateriais = calculo.valorEstimadoMateriais;
@@ -102,9 +112,9 @@ export class OrcamentoService {
       calculoMateriaisId: calculo.id,
       cliente: new ClienteOrcamento({
         nome: dto.cliente.nome.trim(),
-        telefone: dto.cliente.telefone.trim(),
+        telefone: dto.cliente.telefone?.trim() || undefined,
         enderecoObra: dto.cliente.enderecoObra.trim(),
-        cpfCnpj: dto.cliente.cpfCnpj?.trim(),
+        cpfCnpj: dto.cliente.cpfCnpj?.trim() || undefined,
       }),
       tipoServico: calculo.tipoServico,
       descricaoObra: calculo.descricaoAmbientes,
@@ -176,35 +186,43 @@ export class OrcamentoService {
   ): Promise<OrcamentoResponseDto> {
     const orcamento = await this.buscarModeloPorId(id);
 
-    // RN06: Não permite alterar orçamento já agendado
-    if (orcamento.possuiAgendamento) {
-      throw new BadRequestException(
-        'Não é permitido alterar orçamento que já possui serviço agendado na agenda',
-      );
-    }
+    let houveMudancaFinanceira = false;
 
-    // Apenas RASCUNHO ou EMITIDO podem ter dados/valores alterados
-    if (
-      orcamento.situacao === SituacaoOrcamento.APROVADO ||
-      orcamento.situacao === SituacaoOrcamento.CANCELADO ||
-      orcamento.situacao === SituacaoOrcamento.REPROVADO
-    ) {
-      throw new BadRequestException(
-        `Não é permitido alterar orçamento na situação '${orcamento.situacao}'`,
+    if (dto.calculoMateriaisId?.trim()) {
+      const calculo = await this.calculoMateriaisContract.obterCalculoPorId(
+        dto.calculoMateriaisId.trim(),
       );
+      if (!calculo) {
+        throw new NotFoundException({
+          campo: 'calculoMateriaisId',
+          motivo: `Cálculo de materiais '${dto.calculoMateriaisId}' não encontrado`,
+        });
+      }
+      this.aplicarCalculoNoOrcamento(orcamento, calculo);
+      houveMudancaFinanceira = true;
     }
 
     if (dto.cliente) {
+      const telefoneAtualizado =
+        dto.cliente.telefone !== undefined
+          ? dto.cliente.telefone.trim() || undefined
+          : orcamento.cliente.telefone;
+      const cpfAtualizado =
+        dto.cliente.cpfCnpj !== undefined
+          ? dto.cliente.cpfCnpj.trim() || undefined
+          : orcamento.cliente.cpfCnpj;
+
+      this.validarContatoCliente(telefoneAtualizado, cpfAtualizado);
+
       orcamento.cliente = new ClienteOrcamento({
         nome: dto.cliente.nome?.trim() ?? orcamento.cliente.nome,
-        telefone: dto.cliente.telefone?.trim() ?? orcamento.cliente.telefone,
+        telefone: telefoneAtualizado,
         enderecoObra:
           dto.cliente.enderecoObra?.trim() ?? orcamento.cliente.enderecoObra,
-        cpfCnpj: dto.cliente.cpfCnpj?.trim() ?? orcamento.cliente.cpfCnpj,
+        cpfCnpj: cpfAtualizado,
       });
     }
 
-    let houveMudancaFinanceira = false;
     if (dto.valorMaoDeObra !== undefined) {
       orcamento.valorMaoDeObra = dto.valorMaoDeObra;
       houveMudancaFinanceira = true;
@@ -235,6 +253,16 @@ export class OrcamentoService {
     }
 
     const agora = new Date();
+    if (dto.situacao !== undefined) {
+      orcamento.situacao = dto.situacao;
+      if (
+        dto.situacao === SituacaoOrcamento.EMITIDO &&
+        !orcamento.dataEmissao
+      ) {
+        orcamento.dataEmissao = agora;
+      }
+    }
+
     orcamento.atualizadoEm = agora;
     orcamento.historico.push(
       new OrcamentoAuditLog({
@@ -381,10 +409,9 @@ export class OrcamentoService {
   async excluir(id: string): Promise<void> {
     const orcamento = await this.buscarModeloPorId(id);
 
-    // RN06: Orçamentos emitidos não podem ser excluídos, apenas cancelados.
-    if (orcamento.situacao !== SituacaoOrcamento.RASCUNHO) {
+    if (orcamento.possuiAgendamento) {
       throw new BadRequestException(
-        'Orçamentos emitidos não podem ser excluídos fisicamente, apenas cancelados.',
+        'Não é possível excluir orçamento que possui agendamento ativo. Exclua ou cancele o agendamento primeiro.',
       );
     }
 
@@ -393,15 +420,81 @@ export class OrcamentoService {
 
   /**
    * Comunicação interna disparada pelo AgendaService (CU07).
-   * Congela o orçamento para impedir alterações enquanto houver agendamento ativo.
+   * Atualiza a marcação de vínculo de agendamento no orçamento.
    */
   async marcarAgendamentoVinculado(
     id: string,
     vinculado: boolean,
   ): Promise<void> {
-    const orcamento = await this.buscarModeloPorId(id);
+    const orcamento = await this.orcamentoRepository.findById(id);
+    if (!orcamento) {
+      return;
+    }
     orcamento.possuiAgendamento = vinculado;
     orcamento.atualizadoEm = new Date();
     await this.orcamentoRepository.update(orcamento);
+  }
+
+  async obterCalculoMateriaisPorId(
+    calculoId: string,
+  ): Promise<CalculoMateriaisAprovadoDto | null> {
+    return this.calculoMateriaisContract.obterCalculoPorId(calculoId);
+  }
+
+  async atualizarCalculoVinculado(
+    orcamentoId: string,
+    calculo: CalculoMateriaisAprovadoDto,
+  ): Promise<Orcamento | null> {
+    const orcamento = await this.orcamentoRepository.findById(orcamentoId);
+    if (!orcamento) {
+      return null;
+    }
+    this.aplicarCalculoNoOrcamento(orcamento, calculo);
+    const subtotal = orcamento.valorMateriais + orcamento.valorMaoDeObra;
+    if (orcamento.valorDesconto > subtotal) {
+      orcamento.valorDesconto = subtotal;
+    }
+    orcamento.valorTotal = subtotal - orcamento.valorDesconto;
+    orcamento.atualizadoEm = new Date();
+    return this.orcamentoRepository.update(orcamento);
+  }
+
+  private aplicarCalculoNoOrcamento(
+    orcamento: Orcamento,
+    calculo: CalculoMateriaisAprovadoDto,
+  ): void {
+    orcamento.calculoMateriaisId = calculo.id;
+    orcamento.tipoServico = calculo.tipoServico;
+    orcamento.descricaoObra = calculo.descricaoAmbientes;
+    orcamento.valorMateriais = calculo.valorEstimadoMateriais;
+    orcamento.itens = calculo.itens.map(
+      (item) =>
+        new ItemOrcamentoCalculado({
+          descricao: item.descricao,
+          quantidade: item.quantidade,
+          unidade: item.unidade,
+          valorUnitarioEstimado: item.valorUnitarioEstimado,
+          valorTotal: item.valorTotal,
+        }),
+    );
+  }
+
+  private validarContatoCliente(telefone?: string, cpfCnpj?: string): void {
+    const tel = telefone?.trim();
+    if (tel && !validarTelefoneBr(tel)) {
+      throw new BadRequestException({
+        campo: 'cliente.telefone',
+        motivo:
+          'Telefone inválido. Informe com DDD no formato (XX) XXXXX-XXXX ou (XX) XXXX-XXXX',
+      });
+    }
+    const doc = cpfCnpj?.trim();
+    if (doc && !validarCpfCnpj(doc)) {
+      throw new BadRequestException({
+        campo: 'cliente.cpfCnpj',
+        motivo:
+          'CPF/CNPJ inválido. Informe um CPF (000.000.000-00) ou CNPJ (00.000.000/0000-00) válido',
+      });
+    }
   }
 }

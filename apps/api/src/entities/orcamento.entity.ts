@@ -14,8 +14,13 @@ export class OrcamentoEntity {
   @Column({ name: 'cliente_nome', type: 'varchar', length: 180 })
   clienteNome!: string;
 
-  @Column({ name: 'cliente_telefone', type: 'varchar', length: 40 })
-  clienteTelefone!: string;
+  @Column({
+    name: 'cliente_telefone',
+    type: 'varchar',
+    length: 40,
+    nullable: true,
+  })
+  clienteTelefone!: string | null;
 
   @Column({ name: 'cliente_endereco_obra', type: 'text' })
   clienteEnderecoObra!: string;

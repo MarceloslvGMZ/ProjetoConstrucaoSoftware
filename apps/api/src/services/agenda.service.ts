@@ -16,6 +16,10 @@ import {
 import { CreateAgendamentoDto } from '../models/agenda/create-agendamento.dto';
 import { UpdateAgendamentoDto } from '../models/agenda/update-agendamento.dto';
 import { SituacaoOrcamento } from '../models/orcamento/orcamento.model';
+import {
+  validarCpfCnpj,
+  validarTelefoneBr,
+} from '../models/orcamento/orcamento-validacao.util';
 import { AgendamentoRepository } from '../repositories/agendamento.repository';
 import { OrcamentoService } from './orcamento.service';
 
@@ -50,10 +54,14 @@ export class AgendaService {
     const existente = await this.agendamentoRepository.findByOrcamentoId(
       dto.orcamentoId,
     );
-    if (existente && existente.situacao !== SituacaoAgendamento.CANCELADO) {
-      throw new ConflictException(
-        `O orçamento #${orcamento.numero} já possui um agendamento ativo registrado na agenda`,
-      );
+    if (existente) {
+      if (existente.situacao !== SituacaoAgendamento.CANCELADO) {
+        throw new ConflictException(
+          `O orçamento #${orcamento.numero} já possui um agendamento ativo registrado na agenda`,
+        );
+      }
+      // Remove registro cancelado anterior para evitar conflito na coluna única orcamento_id
+      await this.agendamentoRepository.delete(existente.id);
     }
 
     // 2. Validações de data
@@ -79,7 +87,9 @@ export class AgendaService {
 
     // 3. Validação de telefone e documento
     const telefone = (
-      dto.clienteTelefone?.trim() || orcamento.cliente.telefone
+      dto.clienteTelefone?.trim() ||
+      orcamento.cliente.telefone ||
+      ''
     ).trim();
     this.validarTelefone(telefone);
 
@@ -186,21 +196,65 @@ export class AgendaService {
       agendamento.equipeOuInstalador = dto.equipeOuInstalador.trim();
     }
 
+    if (dto.clienteNome?.trim()) {
+      agendamento.clienteNome = dto.clienteNome.trim();
+    }
+
+    if (dto.enderecoObra?.trim()) {
+      agendamento.enderecoObra = dto.enderecoObra.trim();
+    }
+
     if (dto.clienteTelefone?.trim()) {
       this.validarTelefone(dto.clienteTelefone.trim());
       agendamento.clienteTelefone = dto.clienteTelefone.trim();
     }
 
+    if (dto.clienteCpfCnpj !== undefined) {
+      const doc = dto.clienteCpfCnpj.trim();
+      if (doc) {
+        this.validarDocumentoCpfCnpj(doc);
+        agendamento.clienteCpfCnpj = doc;
+      } else {
+        agendamento.clienteCpfCnpj = undefined;
+      }
+    }
+
+    if (dto.calculoMateriaisId?.trim()) {
+      const calculo = await this.orcamentoService.obterCalculoMateriaisPorId(
+        dto.calculoMateriaisId.trim(),
+      );
+      if (!calculo) {
+        throw new NotFoundException({
+          campo: 'calculoMateriaisId',
+          motivo: `Cálculo de materiais '${dto.calculoMateriaisId}' não encontrado`,
+        });
+      }
+      agendamento.tipoServico = calculo.tipoServico;
+      agendamento.materiaisResumo = calculo.itens.map(
+        (item) =>
+          new AgendamentoMaterialResumo({
+            descricao: item.descricao,
+            quantidade: item.quantidade,
+            unidade: item.unidade,
+          }),
+      );
+      const orcamentoAtualizado =
+        await this.orcamentoService.atualizarCalculoVinculado(
+          agendamento.orcamentoId,
+          calculo,
+        );
+      agendamento.valorAcordado =
+        orcamentoAtualizado?.valorTotal ?? calculo.valorEstimadoMateriais;
+    }
+
     if (dto.situacao) {
       agendamento.situacao = dto.situacao;
 
-      // Se o agendamento for cancelado, descongela o orçamento correspondente
-      if (dto.situacao === SituacaoAgendamento.CANCELADO) {
-        await this.orcamentoService.marcarAgendamentoVinculado(
-          agendamento.orcamentoId,
-          false,
-        );
-      }
+      // Sincroniza o vínculo de agendamento no orçamento correspondente
+      await this.orcamentoService.marcarAgendamentoVinculado(
+        agendamento.orcamentoId,
+        dto.situacao !== SituacaoAgendamento.CANCELADO,
+      );
     }
 
     agendamento.atualizadoEm = new Date();
@@ -210,6 +264,16 @@ export class AgendaService {
 
   async excluir(id: string): Promise<void> {
     const agendamento = await this.obterOuFalhar(id);
+
+    if (
+      agendamento.situacao === SituacaoAgendamento.EM_ANDAMENTO ||
+      agendamento.situacao === SituacaoAgendamento.CONCLUIDO
+    ) {
+      throw new BadRequestException(
+        `Não é permitido excluir agendamento na situação '${agendamento.situacao}'.`,
+      );
+    }
+
     await this.agendamentoRepository.delete(id);
 
     // Libera a trava do orçamento vinculado
@@ -228,22 +292,21 @@ export class AgendaService {
   }
 
   private validarTelefone(telefone: string): void {
-    const numeros = telefone.replace(/\D/g, '');
-    if (numeros.length < 8 || numeros.length > 13) {
+    if (!validarTelefoneBr(telefone)) {
       throw new BadRequestException({
         campo: 'clienteTelefone',
-        motivo: 'Número de telefone deve conter entre 8 e 13 dígitos numéricos',
+        motivo:
+          'Telefone inválido. Informe com DDD no formato (XX) XXXXX-XXXX ou (XX) XXXX-XXXX',
       });
     }
   }
 
   private validarDocumentoCpfCnpj(documento: string): void {
-    const digitos = documento.replace(/\D/g, '');
-    if (digitos.length !== 11 && digitos.length !== 14) {
+    if (!validarCpfCnpj(documento)) {
       throw new BadRequestException({
         campo: 'clienteCpfCnpj',
         motivo:
-          'Documento deve ser um CPF (11 dígitos) ou CNPJ (14 dígitos) válido',
+          'CPF/CNPJ inválido. Informe um CPF (000.000.000-00) ou CNPJ (00.000.000/0000-00) válido',
       });
     }
   }

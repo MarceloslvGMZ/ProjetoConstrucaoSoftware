@@ -1,12 +1,28 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsNumber, IsOptional, Min, ValidateNested } from 'class-validator';
+import {
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { ClienteOrcamentoDto } from './create-orcamento.dto';
+import { SituacaoOrcamento } from './orcamento.model';
 
 /**
- * Payload para atualização de orçamento não aprovado/não agendado (CU06 – RN06).
+ * Payload para atualização de orçamento (CU06).
  */
 export class UpdateOrcamentoDto {
+  @ApiPropertyOptional({
+    example: 'calc-pvc-001',
+    description: 'Identificador do novo cálculo de materiais vinculado ao orçamento',
+  })
+  @IsString()
+  @IsOptional()
+  calculoMateriaisId?: string;
+
   @ApiPropertyOptional({
     type: ClienteOrcamentoDto,
     description: 'Atualização dos dados do cliente e local da obra',
@@ -45,4 +61,13 @@ export class UpdateOrcamentoDto {
   @Min(1, { message: 'Validade deve ser de no mínimo 1 dia' })
   @IsOptional()
   validadeDias?: number;
+
+  @ApiPropertyOptional({
+    enum: SituacaoOrcamento,
+    example: SituacaoOrcamento.APROVADO,
+    description: 'Atualização da situação/status do orçamento',
+  })
+  @IsEnum(SituacaoOrcamento)
+  @IsOptional()
+  situacao?: SituacaoOrcamento;
 }

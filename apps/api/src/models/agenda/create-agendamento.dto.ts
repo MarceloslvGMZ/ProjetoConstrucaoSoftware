@@ -5,6 +5,10 @@ import {
   IsOptional,
   IsString,
 } from 'class-validator';
+import {
+  IsCpfCnpjOpcional,
+  IsTelefoneBr,
+} from '../orcamento/orcamento-validacao.util';
 
 /**
  * Payload de entrada para cadastrar um novo agendamento / compromisso (CU07 – UC02).
@@ -68,13 +72,15 @@ export class CreateAgendamentoDto {
   })
   @IsString()
   @IsOptional()
+  @IsTelefoneBr()
   clienteTelefone?: string;
 
   @ApiPropertyOptional({
     example: '123.456.789-00',
-    description: 'CPF ou CNPJ do cliente (se omitido, utiliza o do orçamento)',
+    description: 'CPF ou CNPJ do cliente (opcional; se omitido, utiliza o do orçamento)',
   })
   @IsString()
   @IsOptional()
+  @IsCpfCnpjOpcional()
   clienteCpfCnpj?: string;
 }
