@@ -81,8 +81,13 @@ export class CalculadoraPage implements OnInit, OnDestroy {
         const margem = op.margensPerdaPercentual.includes(10)
           ? 10
           : (op.margensPerdaPercentual[0] ?? 10);
+        const branco =
+          op.tiposAcabamento.find((tipo) => tipo.toLowerCase().includes('branco')) ?? acab;
         this.formManual.patchValue({ tipoAcabamento: acab, margemPerdaPercentual: margem });
-        this.formTexto.patchValue({ margemPerdaPercentual: margem });
+        this.formTexto.patchValue({
+          tipoAcabamento: branco,
+          margemPerdaPercentual: margem,
+        });
       },
       error: (err) => this.erro.set(mensagemErroApi(err)),
     });

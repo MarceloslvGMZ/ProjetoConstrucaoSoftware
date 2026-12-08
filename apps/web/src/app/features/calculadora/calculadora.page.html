@@ -87,14 +87,19 @@
           <app-button type="submit" [loading]="calculando()">Interpretar com IA →</app-button>
 
           <h3 class="step-title">2. Tipo de acabamento</h3>
-          <app-form-field label="Acabamento" forId="acab2">
-            <select id="acab2" formControlName="tipoAcabamento" (change)="resultado() && recalcular()">
-              <option value="">Inferir do texto</option>
-              @for (t of opcoes()?.tiposAcabamento ?? []; track t) {
-                <option [value]="t">{{ t }}</option>
-              }
-            </select>
-          </app-form-field>
+          <div class="acabamentos">
+            @for (t of opcoes()?.tiposAcabamento ?? []; track t) {
+              <button
+                type="button"
+                class="acab"
+                [class.is-selected]="formTexto.controls.tipoAcabamento.value === t"
+                (click)="formTexto.controls.tipoAcabamento.setValue(t); resultado() && recalcular()"
+              >
+                <strong>{{ t }}</strong>
+                <small>Acabamento disponível no catálogo</small>
+              </button>
+            }
+          </div>
           @if (avisoAcabamento(); as aviso) {
             <app-alert tone="attention">{{ aviso }}</app-alert>
           }
