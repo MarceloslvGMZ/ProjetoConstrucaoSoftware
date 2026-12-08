@@ -55,7 +55,6 @@ describe('AgendaService (CU07 – Manter Agenda)', () => {
 
   describe('criar', () => {
     it('deve agendar uma ordem de serviço vinculada a um orçamento aprovado', async () => {
-      // 1. Criar e aprovar orçamento
       const orcamento = await orcamentoService.criar(
         {
           calculoMateriaisId: 'calc-pvc-001',
@@ -70,7 +69,6 @@ describe('AgendaService (CU07 – Manter Agenda)', () => {
       );
       await orcamentoService.aprovar(orcamento.id, usuarioMock);
 
-      // 2. Agendar serviço
       const dto: CreateAgendamentoDto = {
         orcamentoId: orcamento.id,
         dataInicio: '2026-11-25T08:00:00.000Z',
@@ -89,7 +87,6 @@ describe('AgendaService (CU07 – Manter Agenda)', () => {
       expect(agendamento.materiaisResumo.length).toBeGreaterThan(0);
       expect(agendamento.situacao).toBe(SituacaoAgendamento.AGENDADO);
 
-      // 3. Verificar que o orçamento agora está congelado
       const orcamentoConsultado = await orcamentoService.buscarPorId(
         orcamento.id,
       );
@@ -97,7 +94,6 @@ describe('AgendaService (CU07 – Manter Agenda)', () => {
     });
 
     it('deve rejeitar agendamento se o orçamento não estiver aprovado', async () => {
-      // Orçamento apenas criado (Emitido, mas não Aprovado)
       const orcamento = await orcamentoService.criar(
         {
           calculoMateriaisId: 'calc-pvc-001',
@@ -145,18 +141,17 @@ describe('AgendaService (CU07 – Manter Agenda)', () => {
 
       await agendaService.criar(dto, usuarioMock);
 
-      // Tentativa de segundo agendamento
       await expect(agendaService.criar(dto, usuarioMock)).rejects.toThrow(
         ConflictException,
       );
     });
 
-    it('deve liberar o orçamento caso o agendamento seja cancelado ou excluído', async () => {
+    it('deve impedir exclusão de agendamento Em Andamento ou Concluído e permitir nos demais estados', async () => {
       const orcamento = await orcamentoService.criar(
         {
           calculoMateriaisId: 'calc-pvc-001',
           cliente: {
-            nome: 'Cliente Cancelamento',
+            nome: 'Cliente Exclusão',
             telefone: '11988887777',
             enderecoObra: 'Rua Z',
           },
@@ -170,18 +165,90 @@ describe('AgendaService (CU07 – Manter Agenda)', () => {
         {
           orcamentoId: orcamento.id,
           dataInicio: '2026-11-25T08:00:00.000Z',
-          descricaoServico: 'Agendamento a cancelar',
+          descricaoServico: 'Agendamento teste exclusão',
         },
         usuarioMock,
       );
 
-      // Excluir agendamento
+      await agendaService.atualizar(agendamento.id, {
+        situacao: SituacaoAgendamento.EM_ANDAMENTO,
+      });
+      await expect(agendaService.excluir(agendamento.id)).rejects.toThrow(
+        BadRequestException,
+      );
+
+      await agendaService.atualizar(agendamento.id, {
+        situacao: SituacaoAgendamento.CONCLUIDO,
+      });
+      await expect(agendaService.excluir(agendamento.id)).rejects.toThrow(
+        BadRequestException,
+      );
+
+      await agendaService.atualizar(agendamento.id, {
+        situacao: SituacaoAgendamento.AGENDADO,
+      });
       await agendaService.excluir(agendamento.id);
 
       const orcamentoLiberado = await orcamentoService.buscarPorId(
         orcamento.id,
       );
       expect(orcamentoLiberado.possuiAgendamento).toBe(false);
+    });
+
+    it('deve permitir alterar dados e cálculo de materiais em qualquer estado e validar telefone/CPF', async () => {
+      const orcamento = await orcamentoService.criar(
+        {
+          calculoMateriaisId: 'calc-pvc-001',
+          cliente: {
+            nome: 'Cliente Edição',
+            telefone: '(11) 98888-7777',
+            enderecoObra: 'Rua Original, 10',
+          },
+          valorMaoDeObra: 500,
+        },
+        usuarioMock,
+      );
+      await orcamentoService.aprovar(orcamento.id, usuarioMock);
+
+      const agendamento = await agendaService.criar(
+        {
+          orcamentoId: orcamento.id,
+          dataInicio: '2026-11-25T08:00:00.000Z',
+          descricaoServico: 'Serviço inicial',
+        },
+        usuarioMock,
+      );
+
+      await agendaService.atualizar(agendamento.id, {
+        situacao: SituacaoAgendamento.CONCLUIDO,
+      });
+
+      const atualizado = await agendaService.atualizar(agendamento.id, {
+        clienteNome: 'Cliente Atualizado',
+        clienteTelefone: '(11) 97777-6666',
+        clienteCpfCnpj: '529.982.247-25',
+        enderecoObra: 'Rua Nova, 99',
+        calculoMateriaisId: 'calc-drywall-002',
+      });
+
+      expect(atualizado.clienteNome).toBe('Cliente Atualizado');
+      expect(atualizado.clienteTelefone).toBe('(11) 97777-6666');
+      expect(atualizado.clienteCpfCnpj).toBe('529.982.247-25');
+      expect(atualizado.enderecoObra).toBe('Rua Nova, 99');
+      expect(atualizado.tipoServico).toBe('Drywall Rebaixamento');
+      expect(atualizado.valorAcordado).toBe(3390.0);
+
+      await expect(
+        agendaService.atualizar(agendamento.id, {
+          clienteTelefone: 'telefone-invalido',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        agendaService.atualizar(agendamento.id, {
+          clienteCpfCnpj: '123.456.789-00',
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

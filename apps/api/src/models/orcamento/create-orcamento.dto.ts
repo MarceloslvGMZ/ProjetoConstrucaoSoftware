@@ -9,6 +9,10 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import {
+  IsCpfCnpjOpcional,
+  IsTelefoneBrOpcional,
+} from './orcamento-validacao.util';
 
 /**
  * Dados de contato e endereço do cliente para a proposta.
@@ -22,13 +26,14 @@ export class ClienteOrcamentoDto {
   @IsNotEmpty({ message: 'Nome do cliente é obrigatório' })
   nome!: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: '(11) 98765-4321',
-    description: 'Telefone de contato principal',
+    description: 'Telefone de contato principal (opcional)',
   })
   @IsString()
-  @IsNotEmpty({ message: 'Telefone de contato é obrigatório' })
-  telefone!: string;
+  @IsOptional()
+  @IsTelefoneBrOpcional()
+  telefone?: string;
 
   @ApiProperty({
     example: 'Rua das Flores, 120, Bairro Jardim, São Paulo - SP',
@@ -40,10 +45,11 @@ export class ClienteOrcamentoDto {
 
   @ApiPropertyOptional({
     example: '123.456.789-00',
-    description: 'CPF ou CNPJ do cliente',
+    description: 'CPF ou CNPJ do cliente (opcional)',
   })
   @IsString()
   @IsOptional()
+  @IsCpfCnpjOpcional()
   cpfCnpj?: string;
 }
 

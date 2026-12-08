@@ -15,19 +15,41 @@
     </div>
     <div class="filters__grid">
       <label class="filter">Número do orçamento
-        <input type="number" [(ngModel)]="numero" name="numero" placeholder="Ex: 1045" />
+        <input
+          type="number"
+          [(ngModel)]="numero"
+          (ngModelChange)="aoAlterarFiltroTexto()"
+          name="numero"
+          placeholder="Ex: 1045"
+        />
       </label>
       <label class="filter">Cliente
-        <input type="text" [(ngModel)]="cliente" name="cliente" placeholder="Nome do cliente" />
+        <input
+          type="text"
+          [(ngModel)]="cliente"
+          (ngModelChange)="aoAlterarFiltroTexto()"
+          name="cliente"
+          placeholder="Nome do cliente"
+        />
       </label>
       <label class="filter">Período inicial
-        <input type="date" [(ngModel)]="periodoInicial" name="pi" />
+        <input
+          type="date"
+          [(ngModel)]="periodoInicial"
+          (ngModelChange)="carregar()"
+          name="pi"
+        />
       </label>
       <label class="filter">Período final
-        <input type="date" [(ngModel)]="periodoFinal" name="pf" />
+        <input
+          type="date"
+          [(ngModel)]="periodoFinal"
+          (ngModelChange)="carregar()"
+          name="pf"
+        />
       </label>
       <label class="filter">Situação
-        <select [(ngModel)]="situacao" name="sit">
+        <select [(ngModel)]="situacao" (ngModelChange)="carregar()" name="sit">
           <option value="">Todas as situações</option>
           @for (s of situacoes; track s) {
             <option [value]="s">{{ s }}</option>
@@ -68,8 +90,20 @@
               <app-status-badge [label]="o.situacao" [tone]="tone(o.situacao)" />
             </div>
             <div class="quote-item__actions">
-              <button type="button" class="linkish" (click)="editar(o.id)">Alterar</button>
-              <app-button type="button" variant="destructive" (clicked)="pedirExcluir(o.id)">
+              <app-button type="button" variant="secondary" (clicked)="editar(o.id)">
+                Alterar
+              </app-button>
+              <app-button
+                type="button"
+                variant="destructive"
+                [disabled]="!podeExcluir(o)"
+                [attr.title]="
+                  podeExcluir(o)
+                    ? 'Excluir orçamento'
+                    : 'Não é possível excluir um orçamento com agendamento ativo'
+                "
+                (clicked)="pedirExcluir(o)"
+              >
                 Excluir
               </app-button>
             </div>
@@ -83,7 +117,7 @@
 <app-confirm-dialog
   [open]="!!excluirId()"
   title="Excluir orçamento"
-  message="Somente rascunhos podem ser excluídos. Confirma a exclusão?"
+  message="Esta ação não pode ser desfeita. Confirma a exclusão do orçamento?"
   confirmLabel="Excluir"
   [destructive]="true"
   (confirmed)="confirmarExcluir()"

@@ -335,7 +335,7 @@ export function orcamentoToEntity(m: Orcamento): OrcamentoEntity {
   e.numero = m.numero;
   e.calculoMateriaisId = m.calculoMateriaisId;
   e.clienteNome = m.cliente.nome;
-  e.clienteTelefone = m.cliente.telefone;
+  e.clienteTelefone = m.cliente.telefone ?? null;
   e.clienteEnderecoObra = m.cliente.enderecoObra;
   e.clienteCpfCnpj = m.cliente.cpfCnpj ?? null;
   e.tipoServico = m.tipoServico;
@@ -423,7 +423,7 @@ export function orcamentoToModel(
     calculoMateriaisId: e.calculoMateriaisId,
     cliente: new ClienteOrcamento({
       nome: e.clienteNome,
-      telefone: e.clienteTelefone,
+      telefone: e.clienteTelefone ?? undefined,
       enderecoObra: e.clienteEnderecoObra,
       cpfCnpj: e.clienteCpfCnpj ?? undefined,
     }),

@@ -9,16 +9,24 @@ export type SituacaoAgendamento =
   | 'Concluido'
   | 'Cancelado';
 
+export interface AgendamentoMaterialResumoDto {
+  descricao: string;
+  quantidade: number;
+  unidade: string;
+}
+
 export interface AgendamentoDto {
   id: string;
   orcamentoId: string;
   numeroOrcamento: number;
   clienteNome: string;
   clienteTelefone: string;
+  clienteCpfCnpj?: string;
   enderecoObra: string;
   tipoServico: string;
   descricaoServico: string;
   valorAcordado: number;
+  materiaisResumo?: AgendamentoMaterialResumoDto[];
   dataInicio: string;
   dataFimPrevisao: string | null;
   situacao: SituacaoAgendamento;
@@ -51,12 +59,18 @@ export class AgendaApi {
     return this.http.get<AgendaListaDto>(apiUrl('/agenda'), { params });
   }
 
+  buscar(id: string): Observable<AgendamentoDto> {
+    return this.http.get<AgendamentoDto>(apiUrl(`/agenda/${id}`));
+  }
+
   criar(body: {
     orcamentoId: string;
     dataInicio: string;
     descricaoServico: string;
     dataFimPrevisao?: string;
     equipeOuInstalador?: string;
+    clienteTelefone?: string;
+    clienteCpfCnpj?: string;
   }): Observable<AgendamentoDto> {
     return this.http.post<AgendamentoDto>(apiUrl('/agenda'), body);
   }
@@ -69,6 +83,11 @@ export class AgendaApi {
       descricaoServico?: string;
       situacao?: SituacaoAgendamento;
       equipeOuInstalador?: string;
+      clienteNome?: string;
+      clienteTelefone?: string;
+      clienteCpfCnpj?: string;
+      enderecoObra?: string;
+      calculoMateriaisId?: string;
     },
   ): Observable<AgendamentoDto> {
     return this.http.patch<AgendamentoDto>(apiUrl(`/agenda/${id}`), body);
