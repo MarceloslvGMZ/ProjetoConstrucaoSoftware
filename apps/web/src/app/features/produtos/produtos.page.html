@@ -79,7 +79,15 @@
                     <span class="prod-cell__icon" aria-hidden="true">▣</span>
                     <div>
                       <strong>{{ p.nome }}</strong>
-                      <div class="muted">{{ p.codigo }}</div>
+                      <div class="muted">
+                        {{ p.codigo }}
+                        @if (p.papelCalculo) {
+                          · {{ rotuloPapel(p.papelCalculo) }}
+                        }
+                        @if (p.tipoAcabamento) {
+                          · {{ p.tipoAcabamento }}
+                        }
+                      </div>
                     </div>
                   </div>
                 </td>
@@ -110,7 +118,12 @@
         @for (p of produtos(); track p.id) {
           <article class="card surface-card">
             <h2>{{ p.nome }}</h2>
-            <p class="muted">{{ p.codigo }} · {{ p.categoria }}</p>
+            <p class="muted">
+              {{ p.codigo }} · {{ p.categoria }}
+              @if (p.tipoAcabamento) {
+                · {{ p.tipoAcabamento }}
+              }
+            </p>
             <p>{{ money(p.valorUnitario) }} · {{ p.saldoEstoque }} {{ p.unidadeMedida }}</p>
             <app-status-badge [label]="p.situacao" [tone]="tone(p.situacao)" />
             <div class="actions">
@@ -148,7 +161,7 @@
     </app-form-field>
     <app-form-field label="Categoria" forId="prod-cat">
       <select id="prod-cat" formControlName="categoria">
-        @for (cat of categorias; track cat) {
+        @for (cat of categoriasDoForm(); track cat) {
           <option [value]="cat">{{ cat }}</option>
         }
       </select>
@@ -159,8 +172,33 @@
     <app-form-field label="Valor unitário" forId="prod-valor">
       <input id="prod-valor" type="number" min="0" step="0.01" formControlName="valorUnitario" />
     </app-form-field>
-    <app-form-field label="Coeficiente de consumo" forId="prod-coef" help="Opcional">
+    <app-form-field
+      label="Coeficiente de consumo"
+      forId="prod-coef"
+      [help]="ajudaCoeficiente()"
+      [error]="erroCoeficiente()"
+    >
       <input id="prod-coef" type="number" min="0" step="0.0001" formControlName="coeficienteConsumo" />
+    </app-form-field>
+    <app-form-field
+      label="Papel no cálculo"
+      forId="prod-papel"
+      help="A régua principal é a opção de forro da calculadora."
+    >
+      <select id="prod-papel" formControlName="papelCalculo">
+        <option value="">Não entra na calculadora</option>
+        @for (papel of papeis; track papel.valor) {
+          <option [value]="papel.valor">{{ papel.rotulo }}</option>
+        }
+      </select>
+    </app-form-field>
+    <app-form-field
+      label="Tipo de acabamento"
+      forId="prod-acab"
+      [help]="ajudaTipoAcabamento()"
+      [error]="erroTipoAcabamento()"
+    >
+      <input id="prod-acab" formControlName="tipoAcabamento" placeholder="Ex.: PVC Cinza" />
     </app-form-field>
     <app-form-field label="Descrição" forId="prod-desc">
       <textarea id="prod-desc" rows="3" formControlName="descricao"></textarea>
@@ -199,6 +237,8 @@
         <div><dt>Unidade</dt><dd>{{ p.unidadeMedida }}</dd></div>
         <div><dt>Valor unitário</dt><dd>{{ money(p.valorUnitario) }}</dd></div>
         <div><dt>Coeficiente</dt><dd>{{ p.coeficienteConsumo ?? '—' }}</dd></div>
+        <div><dt>Papel no cálculo</dt><dd>{{ rotuloPapel(p.papelCalculo) }}</dd></div>
+        <div><dt>Tipo de acabamento</dt><dd>{{ p.tipoAcabamento || '—' }}</dd></div>
         <div><dt>Saldo atual</dt><dd>{{ p.saldoEstoque }} {{ p.unidadeMedida }}</dd></div>
         <div><dt>Situação</dt><dd>{{ p.situacao }}</dd></div>
         <div><dt>Descrição</dt><dd>{{ p.descricao || '—' }}</dd></div>

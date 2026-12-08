@@ -17,6 +17,7 @@ import { FormField } from '../../shared/ui/form-field/form-field';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
 import { StatusBadge } from '../../shared/ui/status-badge/status-badge';
 import {
+  PapelCalculoProduto,
   ProdutoDto,
   ProdutosApi,
   SituacaoProduto,
@@ -47,6 +48,12 @@ export class ProdutosPage implements OnInit {
 
   readonly categorias = ['Forros', 'Perfis', 'Acessórios', 'Fixação'];
   readonly situacoes: SituacaoProduto[] = ['Ativo', 'Inativo'];
+  readonly papeis: { valor: PapelCalculoProduto; rotulo: string }[] = [
+    { valor: 'REGUA', rotulo: 'Régua / forro principal' },
+    { valor: 'CANTONEIRA', rotulo: 'Perfil cantoneira' },
+    { valor: 'EMENDA', rotulo: 'Emenda H' },
+    { valor: 'KIT_FIXACAO', rotulo: 'Kit de fixação' },
+  ];
   readonly money = formatCurrency;
   readonly tone = statusTone;
 
@@ -67,6 +74,7 @@ export class ProdutosPage implements OnInit {
   readonly editando = signal<ProdutoDto | null>(null);
   readonly detalhe = signal<ProdutoDto | null>(null);
   readonly excluindo = signal<ProdutoDto | null>(null);
+  readonly envioTentado = signal(false);
 
   readonly form = this.fb.nonNullable.group({
     codigo: ['', Validators.required],
@@ -75,6 +83,8 @@ export class ProdutosPage implements OnInit {
     unidadeMedida: ['un', Validators.required],
     valorUnitario: [0, [Validators.required, Validators.min(0)]],
     coeficienteConsumo: [null as number | null],
+    papelCalculo: ['' as PapelCalculoProduto | ''],
+    tipoAcabamento: [''],
     descricao: [''],
     situacao: ['Ativo' as SituacaoProduto, Validators.required],
   });
@@ -119,6 +129,7 @@ export class ProdutosPage implements OnInit {
   abrirCriar(): void {
     this.editando.set(null);
     this.erroForm.set(null);
+    this.envioTentado.set(false);
     this.form.reset({
       codigo: '',
       nome: '',
@@ -126,6 +137,8 @@ export class ProdutosPage implements OnInit {
       unidadeMedida: 'un',
       valorUnitario: 0,
       coeficienteConsumo: null,
+      papelCalculo: '',
+      tipoAcabamento: '',
       descricao: '',
       situacao: 'Ativo',
     });
@@ -136,6 +149,7 @@ export class ProdutosPage implements OnInit {
   abrirEditar(produto: ProdutoDto): void {
     this.editando.set(produto);
     this.erroForm.set(null);
+    this.envioTentado.set(false);
     this.form.reset({
       codigo: produto.codigo,
       nome: produto.nome,
@@ -143,6 +157,8 @@ export class ProdutosPage implements OnInit {
       unidadeMedida: produto.unidadeMedida,
       valorUnitario: produto.valorUnitario,
       coeficienteConsumo: produto.coeficienteConsumo,
+      papelCalculo: produto.papelCalculo ?? '',
+      tipoAcabamento: produto.tipoAcabamento ?? '',
       descricao: produto.descricao ?? '',
       situacao: produto.situacao,
     });
@@ -179,10 +195,18 @@ export class ProdutosPage implements OnInit {
 
   salvar(): void {
     this.erroForm.set(null);
+    this.envioTentado.set(true);
     this.form.markAllAsTouched();
     if (this.form.invalid || this.salvando()) return;
 
+    const erroCalculo = this.erroCalculoLocal();
+    if (erroCalculo) {
+      this.erroForm.set(erroCalculo);
+      return;
+    }
+
     const raw = this.form.getRawValue();
+    const calculo = this.payloadCalculo();
     this.salvando.set(true);
     const editando = this.editando();
 
@@ -194,10 +218,9 @@ export class ProdutosPage implements OnInit {
           categoria: raw.categoria,
           unidadeMedida: raw.unidadeMedida.trim(),
           valorUnitario: Number(raw.valorUnitario),
-          coeficienteConsumo:
-            raw.coeficienteConsumo === null || raw.coeficienteConsumo === ('' as never)
-              ? undefined
-              : Number(raw.coeficienteConsumo),
+          coeficienteConsumo: calculo.coeficienteConsumo,
+          papelCalculo: calculo.papelCalculo,
+          tipoAcabamento: calculo.tipoAcabamento,
           descricao: raw.descricao.trim() || undefined,
         })
         .subscribe({
@@ -213,10 +236,9 @@ export class ProdutosPage implements OnInit {
         categoria: raw.categoria,
         unidadeMedida: raw.unidadeMedida.trim(),
         valorUnitario: Number(raw.valorUnitario),
-        coeficienteConsumo:
-          raw.coeficienteConsumo === null || (raw.coeficienteConsumo as unknown) === ''
-            ? null
-            : Number(raw.coeficienteConsumo),
+        coeficienteConsumo: calculo.coeficienteConsumo,
+        papelCalculo: calculo.papelCalculo,
+        tipoAcabamento: calculo.tipoAcabamento,
         descricao: raw.descricao.trim() || null,
         situacao: raw.situacao,
       })
@@ -224,6 +246,63 @@ export class ProdutosPage implements OnInit {
         next: () => this.okSalvar(),
         error: (err) => this.failSalvar(err),
       });
+  }
+
+  rotuloPapel(papel: string | null): string {
+    return this.papeis.find((item) => item.valor === papel)?.rotulo ?? 'Não entra na calculadora';
+  }
+
+  categoriasDoForm(): string[] {
+    const atual = this.form.controls.categoria.value;
+    if (atual && !this.categorias.includes(atual)) {
+      return [atual, ...this.categorias];
+    }
+    return this.categorias;
+  }
+
+  ajudaCoeficiente(): string {
+    switch (this.form.controls.papelCalculo.value) {
+      case 'CANTONEIRA':
+        return 'Unidades por metro de perímetro. Barra de 6 m ≈ 0,167.';
+      case 'REGUA':
+      case 'EMENDA':
+      case 'KIT_FIXACAO':
+        return 'Unidades por m². Régua de 20 cm × 6 m ≈ 0,85 barra/m².';
+      default:
+        return 'Opcional quando o produto não entra na calculadora.';
+    }
+  }
+
+  ajudaTipoAcabamento(): string {
+    if (this.form.controls.papelCalculo.value === 'REGUA') {
+      return 'Obrigatório na régua. Este texto vira a opção de forro na calculadora.';
+    }
+    return 'Deixe vazio para o acessório valer em qualquer acabamento.';
+  }
+
+  erroCoeficiente(): string | undefined {
+    if (!this.envioTentado() && !this.form.controls.coeficienteConsumo.touched) {
+      return undefined;
+    }
+    const { coeficienteConsumo, papelCalculo } = this.payloadCalculo();
+    if (coeficienteConsumo !== null && coeficienteConsumo < 0) {
+      return 'O coeficiente não pode ser negativo.';
+    }
+    if (papelCalculo && coeficienteConsumo === null) {
+      return 'Informe o coeficiente para o produto entrar na calculadora.';
+    }
+    return undefined;
+  }
+
+  erroTipoAcabamento(): string | undefined {
+    if (!this.envioTentado() && !this.form.controls.tipoAcabamento.touched) {
+      return undefined;
+    }
+    const { papelCalculo, tipoAcabamento } = this.payloadCalculo();
+    if (papelCalculo === 'REGUA' && !tipoAcabamento) {
+      return 'Informe o tipo de acabamento. Esse texto aparece na calculadora.';
+    }
+    return undefined;
   }
 
   private okSalvar(): void {
@@ -239,5 +318,30 @@ export class ProdutosPage implements OnInit {
 
   temFiltro(): boolean {
     return !!(this.busca().trim() || this.categoria() || this.situacao());
+  }
+
+  private payloadCalculo(): {
+    coeficienteConsumo: number | null;
+    papelCalculo: PapelCalculoProduto | null;
+    tipoAcabamento: string | null;
+  } {
+    const papel = this.form.controls.papelCalculo.value;
+    const tipo = this.form.controls.tipoAcabamento.value.trim();
+    return {
+      coeficienteConsumo: this.coeficienteInformado(),
+      papelCalculo: papel || null,
+      tipoAcabamento: tipo || null,
+    };
+  }
+
+  private coeficienteInformado(): number | null {
+    const raw = this.form.controls.coeficienteConsumo.value;
+    if (raw === null || (raw as unknown) === '') return null;
+    const valor = Number(raw);
+    return Number.isFinite(valor) ? valor : null;
+  }
+
+  private erroCalculoLocal(): string | null {
+    return this.erroCoeficiente() ?? this.erroTipoAcabamento() ?? null;
   }
 }

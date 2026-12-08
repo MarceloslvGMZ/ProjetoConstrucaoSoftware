@@ -5,6 +5,8 @@ import { apiUrl } from '../../core/api-base-url';
 
 export type SituacaoProduto = 'Ativo' | 'Inativo';
 
+export type PapelCalculoProduto = 'REGUA' | 'CANTONEIRA' | 'EMENDA' | 'KIT_FIXACAO';
+
 export interface ProdutoDto {
   id: string;
   codigo: string;
@@ -13,7 +15,7 @@ export interface ProdutoDto {
   unidadeMedida: string;
   valorUnitario: number;
   coeficienteConsumo: number | null;
-  papelCalculo: string | null;
+  papelCalculo: PapelCalculoProduto | null;
   tipoAcabamento: string | null;
   descricao: string | null;
   situacao: SituacaoProduto;
@@ -34,7 +36,9 @@ export interface CreateProdutoPayload {
   categoria: string;
   unidadeMedida: string;
   valorUnitario: number;
-  coeficienteConsumo?: number;
+  coeficienteConsumo?: number | null;
+  papelCalculo?: PapelCalculoProduto | null;
+  tipoAcabamento?: string | null;
   descricao?: string;
 }
 
@@ -44,6 +48,8 @@ export interface UpdateProdutoPayload {
   unidadeMedida?: string;
   valorUnitario?: number;
   coeficienteConsumo?: number | null;
+  papelCalculo?: PapelCalculoProduto | null;
+  tipoAcabamento?: string | null;
   descricao?: string | null;
   situacao?: SituacaoProduto;
 }

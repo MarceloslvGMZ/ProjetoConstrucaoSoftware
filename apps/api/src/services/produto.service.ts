@@ -289,7 +289,7 @@ export class ProdutoService {
     }
 
     if (dto.descricao !== undefined) {
-      produto.descricao = dto.descricao.trim();
+      produto.descricao = dto.descricao?.trim() ?? '';
     }
 
     let acaoLog: 'ALTERACAO' | 'INATIVACAO' | 'REATIVACAO' = 'ALTERACAO';
