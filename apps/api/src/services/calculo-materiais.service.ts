@@ -41,6 +41,135 @@ export const VALOR_INSTALACAO_POR_M2 = 28;
 /** Margens de perda sugeridas na UI (%). */
 export const MARGENS_PERDA_SUGERIDAS = [5, 10, 15, 20];
 
+const PALAVRAS_IGNORADAS_ACABAMENTO = new Set([
+  'pvc',
+  'forro',
+  'de',
+  'do',
+  'da',
+  'dos',
+  'das',
+  'para',
+  'com',
+  'em',
+  'no',
+  'na',
+  'um',
+  'uma',
+]);
+
+export function normalizarAcabamento(valor: string): string {
+  return valor
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Casa o texto informado com um tipo do catálogo (ex.: "cinza" → "PVC Cinza"). */
+export function corresponderTipoAcabamento(
+  informado: string,
+  opcoes: string[],
+): string | null {
+  const alvo = normalizarAcabamento(informado);
+  if (!alvo) return null;
+
+  const exato = opcoes.find((opcao) => normalizarAcabamento(opcao) === alvo);
+  if (exato) return exato;
+
+  const porInclusao = opcoes.filter((opcao) =>
+    normalizarAcabamento(opcao).includes(alvo),
+  );
+  if (porInclusao.length === 1) return porInclusao[0];
+
+  const palavras = alvo
+    .split(' ')
+    .filter(
+      (parte) => parte.length > 2 && !PALAVRAS_IGNORADAS_ACABAMENTO.has(parte),
+    );
+  if (palavras.length === 0) return null;
+
+  const porPalavra = opcoes.filter((opcao) => {
+    const nome = normalizarAcabamento(opcao);
+    return palavras.every((parte) => nome.includes(parte));
+  });
+  return porPalavra.length === 1 ? porPalavra[0] : null;
+}
+
+export function acabamentoBrancoPadrao(opcoes: string[]): string | null {
+  return (
+    corresponderTipoAcabamento('PVC Branco', opcoes) ??
+    corresponderTipoAcabamento('branco', opcoes) ??
+    opcoes[0] ??
+    null
+  );
+}
+
+export function resolverAcabamentoDaInterpretacao(params: {
+  texto: string;
+  inferido: string | null | undefined;
+  escolhidoNoFormulario: string | null | undefined;
+  opcoes: string[];
+}): { tipoAcabamento: string | null; avisoAcabamento: string | null } {
+  const opcoes = params.opcoes;
+  const branco = acabamentoBrancoPadrao(opcoes);
+  const inferido = params.inferido?.trim() || null;
+  const escolhido = params.escolhidoNoFormulario?.trim() || null;
+
+  const informado = inferido ?? acabamentoCitadoNoTexto(params.texto, opcoes);
+  if (informado) {
+    const encontrado = corresponderTipoAcabamento(informado, opcoes);
+    if (encontrado) {
+      return { tipoAcabamento: encontrado, avisoAcabamento: null };
+    }
+    return {
+      tipoAcabamento: branco,
+      avisoAcabamento: `O tipo de acabamento informado na descrição (${informado}) não está disponível.`,
+    };
+  }
+
+  if (escolhido) {
+    return {
+      tipoAcabamento:
+        corresponderTipoAcabamento(escolhido, opcoes) ?? escolhido,
+      avisoAcabamento: null,
+    };
+  }
+
+  return { tipoAcabamento: branco, avisoAcabamento: null };
+}
+
+function acabamentoCitadoNoTexto(
+  texto: string,
+  opcoes: string[],
+): string | null {
+  const normalizado = normalizarAcabamento(texto);
+  const encontrados = opcoes.filter((opcao) => {
+    const nome = normalizarAcabamento(opcao);
+    if (normalizado.includes(nome)) return true;
+    const palavras = nome
+      .split(' ')
+      .filter(
+        (parte) =>
+          parte.length > 3 && !PALAVRAS_IGNORADAS_ACABAMENTO.has(parte),
+      );
+    return palavras.some((parte) => normalizado.includes(parte));
+  });
+  if (encontrados.length > 0) {
+    return encontrados.sort(
+      (a, b) => normalizarAcabamento(b).length - normalizarAcabamento(a).length,
+    )[0];
+  }
+
+  const mencao = normalizado.match(
+    /\b(?:acabamento|forro|pvc)\s+([a-z]{3,})\b/,
+  );
+  const palavra = mencao?.[1];
+  if (!palavra || PALAVRAS_IGNORADAS_ACABAMENTO.has(palavra)) return null;
+  return palavra;
+}
+
 const PAPEIS_OBRIGATORIOS: PapelCalculoMaterial[] = [
   PapelCalculoMaterial.REGUA,
   PapelCalculoMaterial.CANTONEIRA,
@@ -135,12 +264,15 @@ export class CalculoMateriaisService
     }
 
     const interpretacao = await this.iaMedidasService.interpretar(texto);
-    const tipoAcabamento =
-      dto.tipoAcabamento?.trim() ||
-      interpretacao.tipoAcabamentoInferido ||
-      (await this.obterAcabamentoPadrao());
+    const opcoes = await this.obterOpcoes();
+    const resolvido = resolverAcabamentoDaInterpretacao({
+      texto,
+      inferido: interpretacao.tipoAcabamentoInferido,
+      escolhidoNoFormulario: dto.tipoAcabamento,
+      opcoes: opcoes.tiposAcabamento,
+    });
 
-    if (!tipoAcabamento) {
+    if (!resolvido.tipoAcabamento) {
       throw new BadRequestException({
         campo: 'tipoAcabamento',
         motivo:
@@ -150,12 +282,13 @@ export class CalculoMateriaisService
 
     const calculo = await this.montarEPersistirCalculo({
       origem: OrigemCalculoMateriais.IA,
-      tipoAcabamento,
+      tipoAcabamento: resolvido.tipoAcabamento,
       margemPerdaPercentual: dto.margemPerdaPercentual ?? 10,
       comodos: interpretacao.comodos,
       textoLivreOriginal: texto,
       usuario,
     });
+    calculo.avisoAcabamento = resolvido.avisoAcabamento;
 
     return CalculoMateriaisResponseDto.fromModel(calculo);
   }
@@ -355,11 +488,6 @@ export class CalculoMateriaisService
         p.papelCalculo !== null &&
         p.papelCalculo !== undefined,
     );
-  }
-
-  private async obterAcabamentoPadrao(): Promise<string | null> {
-    const opcoes = await this.obterOpcoes();
-    return opcoes.tiposAcabamento[0] ?? null;
   }
 
   private validarDimensoes(larguraM: number, comprimentoM: number): void {

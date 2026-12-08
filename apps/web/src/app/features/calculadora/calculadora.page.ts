@@ -42,6 +42,7 @@ export class CalculadoraPage implements OnInit, OnDestroy {
   readonly resultado = signal<CalculoDto | null>(null);
   readonly calculando = signal(false);
   readonly erro = signal<string | null>(null);
+  readonly avisoAcabamento = signal<string | null>(null);
   readonly areaLocal = signal<number | null>(null);
 
   readonly formManual = this.fb.nonNullable.group({
@@ -67,6 +68,11 @@ export class CalculadoraPage implements OnInit, OnDestroy {
       this.formManual.controls.larguraM.valueChanges,
       this.formManual.controls.comprimentoM.valueChanges,
     ).subscribe(() => this.atualizarAreaLocal());
+    this.areaSub.add(
+      this.formTexto.controls.tipoAcabamento.valueChanges.subscribe(() => {
+        this.avisoAcabamento.set(null);
+      }),
+    );
 
     this.api.opcoes().subscribe({
       next: (op) => {
@@ -76,7 +82,7 @@ export class CalculadoraPage implements OnInit, OnDestroy {
           ? 10
           : (op.margensPerdaPercentual[0] ?? 10);
         this.formManual.patchValue({ tipoAcabamento: acab, margemPerdaPercentual: margem });
-        this.formTexto.patchValue({ tipoAcabamento: acab, margemPerdaPercentual: margem });
+        this.formTexto.patchValue({ margemPerdaPercentual: margem });
       },
       error: (err) => this.erro.set(mensagemErroApi(err)),
     });
@@ -139,6 +145,7 @@ export class CalculadoraPage implements OnInit, OnDestroy {
     const v = this.formTexto.getRawValue();
     this.calculando.set(true);
     this.erro.set(null);
+    this.avisoAcabamento.set(null);
     this.api
       .interpretar({
         textoLivre: v.textoLivre.trim(),
@@ -148,6 +155,10 @@ export class CalculadoraPage implements OnInit, OnDestroy {
       .subscribe({
         next: (r) => {
           this.resultado.set(r);
+          this.formTexto.controls.tipoAcabamento.setValue(r.tipoAcabamento, {
+            emitEvent: false,
+          });
+          this.avisoAcabamento.set(r.avisoAcabamento ?? null);
           this.calculando.set(false);
         },
         error: (err) => {

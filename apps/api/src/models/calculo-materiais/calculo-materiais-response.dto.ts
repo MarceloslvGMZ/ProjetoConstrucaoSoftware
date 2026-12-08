@@ -90,6 +90,15 @@ export class CalculoMateriaisResponseDto {
   @ApiProperty({ example: 'PVC Branco' })
   tipoAcabamento!: string;
 
+  @ApiPropertyOptional({
+    example:
+      'O tipo de acabamento informado na descrição (PVC Rosa) não está disponível.',
+    nullable: true,
+    description:
+      'Preenchido na interpretação por IA quando o texto cita um acabamento que não existe no catálogo. O cálculo usa PVC Branco.',
+  })
+  avisoAcabamento!: string | null;
+
   @ApiProperty({ example: 10 })
   margemPerdaPercentual!: number;
 
@@ -156,6 +165,7 @@ export class CalculoMateriaisResponseDto {
     dto.id = calculo.id;
     dto.origem = calculo.origem;
     dto.tipoAcabamento = calculo.tipoAcabamento;
+    dto.avisoAcabamento = calculo.avisoAcabamento ?? null;
     dto.margemPerdaPercentual = calculo.margemPerdaPercentual;
     dto.comodos = calculo.comodos.map((c) =>
       ComodoIdentificadoDto.fromModel(c),

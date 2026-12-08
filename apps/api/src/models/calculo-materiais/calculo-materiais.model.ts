@@ -98,6 +98,11 @@ export class CalculoMateriais {
   criadoPorId!: string;
   criadoPorNome!: string;
   dataCalculo!: Date;
+  /**
+   * Aviso só da resposta da interpretação. Não é persistido.
+   * Preenchido quando o texto cita um acabamento fora do catálogo.
+   */
+  avisoAcabamento: string | null = null;
 
   constructor(data: {
     id: string;

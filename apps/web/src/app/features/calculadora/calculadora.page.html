@@ -88,13 +88,16 @@
 
           <h3 class="step-title">2. Tipo de acabamento</h3>
           <app-form-field label="Acabamento" forId="acab2">
-            <select id="acab2" formControlName="tipoAcabamento">
+            <select id="acab2" formControlName="tipoAcabamento" (change)="resultado() && recalcular()">
               <option value="">Inferir do texto</option>
               @for (t of opcoes()?.tiposAcabamento ?? []; track t) {
                 <option [value]="t">{{ t }}</option>
               }
             </select>
           </app-form-field>
+          @if (avisoAcabamento(); as aviso) {
+            <app-alert tone="attention">{{ aviso }}</app-alert>
+          }
           <app-form-field label="Margem de perda" forId="margem2">
             <select id="margem2" formControlName="margemPerdaPercentual">
               @for (m of opcoes()?.margensPerdaPercentual ?? [5, 10, 15]; track m) {

@@ -32,6 +32,7 @@ export interface CalculoDto {
   id: string;
   origem: string;
   tipoAcabamento: string;
+  avisoAcabamento?: string | null;
   margemPerdaPercentual: number;
   comodos: ComodoDto[];
   quantidadeComodos: number;

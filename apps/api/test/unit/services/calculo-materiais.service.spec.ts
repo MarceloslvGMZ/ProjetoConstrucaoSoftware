@@ -174,7 +174,88 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
       expect(resultado.areaTotalM2).toBe(81);
       expect(resultado.origem).toBe('IA');
       expect(resultado.tipoAcabamento).toBe('PVC Branco');
+      expect(resultado.avisoAcabamento).toBeNull();
       expect(resultado.itens.length).toBe(4);
+    });
+
+    it('deve selecionar o acabamento do catálogo citado no texto', async () => {
+      iaMedidas.interpretar.mockResolvedValue({
+        provedor: 'openrouter',
+        tipoAcabamentoInferido: 'amadeirado',
+        comodos: [
+          new ComodoIdentificado({
+            nome: 'Sala',
+            larguraM: 3,
+            comprimentoM: 4,
+          }),
+        ],
+      });
+
+      const resultado = await service.interpretarComIa(
+        { textoLivre: 'sala de 3x4 com forro amadeirado', margemPerdaPercentual: 10 },
+        usuarioMock,
+      );
+
+      expect(resultado.tipoAcabamento).toBe('PVC Amadeirado');
+      expect(resultado.avisoAcabamento).toBeNull();
+      expect(resultado.itens[0].descricao).toContain('Amadeirado');
+    });
+
+    it('deve usar PVC Branco e avisar quando o acabamento do texto não existe', async () => {
+      iaMedidas.interpretar.mockResolvedValue({
+        provedor: 'openrouter',
+        tipoAcabamentoInferido: 'PVC Rosa',
+        comodos: [
+          new ComodoIdentificado({
+            nome: 'Sala',
+            larguraM: 3,
+            comprimentoM: 4,
+          }),
+        ],
+      });
+
+      const resultado = await service.interpretarComIa(
+        {
+          textoLivre: 'sala de 3x4 com forro rosa',
+          tipoAcabamento: 'PVC Amadeirado',
+          margemPerdaPercentual: 10,
+        },
+        usuarioMock,
+      );
+
+      expect(resultado.tipoAcabamento).toBe('PVC Branco');
+      expect(resultado.avisoAcabamento).toContain('não está disponível');
+      expect(resultado.avisoAcabamento).toContain('PVC Rosa');
+      expect(resultado.itens[0].descricao).toContain('Branco');
+    });
+
+    it('deve ler o acabamento no texto quando a IA não devolve o tipo', async () => {
+      iaMedidas.interpretar.mockResolvedValue({
+        provedor: 'openrouter',
+        tipoAcabamentoInferido: null,
+        comodos: [
+          new ComodoIdentificado({
+            nome: 'Sala',
+            larguraM: 3,
+            comprimentoM: 4,
+          }),
+        ],
+      });
+
+      const encontrado = await service.interpretarComIa(
+        { textoLivre: 'sala de 3x4 com forro amadeirado', margemPerdaPercentual: 10 },
+        usuarioMock,
+      );
+      expect(encontrado.tipoAcabamento).toBe('PVC Amadeirado');
+      expect(encontrado.avisoAcabamento).toBeNull();
+
+      const ausente = await service.interpretarComIa(
+        { textoLivre: 'sala de 3x4 com forro rosa', margemPerdaPercentual: 10 },
+        usuarioMock,
+      );
+      expect(ausente.tipoAcabamento).toBe('PVC Branco');
+      expect(ausente.avisoAcabamento).toContain('não está disponível');
+      expect(ausente.avisoAcabamento).toContain('rosa');
     });
 
     it('deve exigir texto livre (E1)', async () => {

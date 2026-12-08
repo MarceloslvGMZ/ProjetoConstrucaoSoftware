@@ -213,7 +213,7 @@ export class OpenRouterIaMedidasProvider implements IaMedidasProvider {
       '5) Preserve o nome do ambiente exatamente como no texto (Sala e Cozinha, Quarto 1, Banheiro, Corredor...). Remova só sufixos tipo "(integradas)".',
       '6) Ignore cumprimentos e frases sem medida ("Olá", "gostaria de orçamento").',
       '7) Vírgula decimal = ponto (7,0 → 7.0). quantidade >= 1. "2 de 3x3" → quantidade 2.',
-      '8) tipoAcabamento só se explícito (PVC Branco, PVC Amadeirado, drywall...); senão null.',
+      '8) tipoAcabamento: se o texto citar cor, modelo ou acabamento (branco, cinza, amadeirado, rosa, drywall...), copie essa menção. Não substitua por outro acabamento. Se não citar, null.',
       '9) Sem nenhuma medida: {"comodos":[],"tipoAcabamento":null}.',
       '',
       'Exemplo A — laterais explícitas (caso WhatsApp):',
