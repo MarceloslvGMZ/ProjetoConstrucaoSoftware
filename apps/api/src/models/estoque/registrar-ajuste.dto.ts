@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  MaxLength,
 } from 'class-validator';
 import { TipoAjusteEstoque } from './estoque.model';
 
@@ -99,4 +100,15 @@ export class RegistrarAjusteEstoqueDto {
   @IsString()
   @IsOptional()
   movimentacaoOrigemId?: string;
+
+  @ApiPropertyOptional({
+    example: 'LOTE-2026-01',
+    maxLength: 60,
+    description:
+      'Identificador opcional do lote ajustado (quando omitido com movimentacaoOrigemId, herda o lote da movimentação original)',
+  })
+  @IsString()
+  @MaxLength(60, { message: 'O lote deve ter no máximo 60 caracteres' })
+  @IsOptional()
+  lote?: string;
 }

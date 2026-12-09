@@ -12,15 +12,16 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
-  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import { EstoqueFiltroDto } from '../models/estoque/estoque-filtro.dto';
 import {
   MovimentacaoEstoqueResponseDto,
+  OpcaoProdutoEstoqueDto,
   SaldoEstoqueResponseDto,
 } from '../models/estoque/estoque-response.dto';
 import { HistoricoMovimentacaoFiltroDto } from '../models/estoque/historico-movimentacao-filtro.dto';
@@ -43,42 +44,35 @@ export class EstoqueController {
   @ApiOperation({
     summary: 'Consultar estoque e saldo atual dos produtos',
     description:
-      'Exibe para cada produto a quantidade atual disponível em estoque, unidade de medida e status (Em estoque, Estoque baixo, Sem estoque), com busca por nome e filtro de alerta (UC01).',
-  })
-  @ApiQuery({
-    name: 'nome',
-    required: false,
-    description: 'Filtrar produtos pelo nome informado',
-  })
-  @ApiQuery({
-    name: 'estoqueBaixo',
-    required: false,
-    description:
-      'Se true, retorna apenas produtos com estoque abaixo do nível recomendado (ação "Ver produtos" do banner de alerta)',
+      'Exibe de forma paginada para cada produto a quantidade atual disponível em estoque, detalhamento por lote, limite mínimo e status (Em estoque, Estoque baixo, Sem estoque), com busca por nome/código e filtro de alerta (UC01).',
   })
   @ApiOkResponse({
-    description: 'Listagem de produtos e seus saldos atuais em estoque',
+    description:
+      'Listagem paginada de produtos e seus saldos atuais em estoque',
   })
-  consultarEstoque(
-    @Query('nome') nome?: string,
-    @Query('busca') busca?: string,
-    @Query('estoqueBaixo') estoqueBaixo?: string,
-  ) {
-    const apenasEstoqueBaixo = estoqueBaixo === 'true' || estoqueBaixo === '1';
-    return this.estoqueService.consultarEstoque(
-      nome ?? busca,
-      apenasEstoqueBaixo,
-    );
+  consultarEstoque(@Query() filtros: EstoqueFiltroDto) {
+    return this.estoqueService.consultarEstoque(filtros);
+  }
+
+  @Get('produtos-opcoes')
+  @ApiOperation({
+    summary: 'Listar opções de produtos para seletores de estoque',
+    description:
+      'Retorna todos os produtos cadastrados (ativos e inativos) com saldo consolidado para popular os seletores dos modais de saída, ajuste e histórico.',
+  })
+  @ApiOkResponse({ type: [OpcaoProdutoEstoqueDto] })
+  listarOpcoesProdutos() {
+    return this.estoqueService.listarOpcoesProdutos();
   }
 
   @Get('movimentacoes')
   @ApiOperation({
     summary: 'Consultar histórico de movimentações de estoque',
     description:
-      'Lista as movimentações de entrada, saída e ajuste da mais recente para a mais antiga, com código sequencial (MOV-001) e filtros por produto, tipo e período (UC05).',
+      'Lista as movimentações de entrada, saída e ajuste de forma paginada da mais recente para a mais antiga, com código sequencial (MOV-001) e filtros por produto, tipo, lote e período (UC05).',
   })
   @ApiOkResponse({
-    description: 'Histórico de movimentações (somente leitura)',
+    description: 'Histórico paginado de movimentações (somente leitura)',
   })
   consultarHistorico(@Query() filtros: HistoricoMovimentacaoFiltroDto) {
     return this.estoqueService.consultarHistorico(filtros);
@@ -88,7 +82,7 @@ export class EstoqueController {
   @ApiOperation({
     summary: 'Consultar saldo disponível de um produto específico',
     description:
-      'Retorna a quantidade atual disponível e a unidade de medida do produto selecionado (UC01 / UC03).',
+      'Retorna a quantidade atual disponível, detalhamento de lotes, limite mínimo e a unidade de medida do produto selecionado (UC01 / UC03).',
   })
   @ApiOkResponse({ type: SaldoEstoqueResponseDto })
   consultarSaldoProduto(@Param('produtoId') produtoId: string) {
@@ -99,7 +93,7 @@ export class EstoqueController {
   @ApiOperation({
     summary: 'Registrar entrada de produtos no estoque',
     description:
-      'Registra reposição ou compra de um produto ativo e soma automaticamente a quantidade ao saldo disponível (UC02).',
+      'Registra reposição ou compra de um produto ativo (com lote opcional) e soma automaticamente a quantidade ao saldo disponível (UC02).',
   })
   @ApiCreatedResponse({ type: MovimentacaoEstoqueResponseDto })
   registrarEntrada(
@@ -113,7 +107,7 @@ export class EstoqueController {
   @ApiOperation({
     summary: 'Registrar saída de produtos do estoque',
     description:
-      'Registra uso ou consumo de um produto, validando saldo disponível para impedir estoque negativo (UC03).',
+      'Registra uso ou consumo de um produto em um lote específico, validando saldo disponível no lote para impedir estoque negativo (UC03).',
   })
   @ApiCreatedResponse({ type: MovimentacaoEstoqueResponseDto })
   registrarSaida(
@@ -127,7 +121,7 @@ export class EstoqueController {
   @ApiOperation({
     summary: 'Registrar ajuste de estoque com justificativa obrigatória',
     description:
-      'Corrige divergências acrescentando ou reduzindo saldo por meio de nova movimentação de ajuste, preservando o histórico anterior (UC04).',
+      'Corrige divergências acrescentando ou reduzindo saldo de um lote por meio de nova movimentação de ajuste, preservando o histórico anterior (UC04).',
   })
   @ApiCreatedResponse({ type: MovimentacaoEstoqueResponseDto })
   registrarAjuste(

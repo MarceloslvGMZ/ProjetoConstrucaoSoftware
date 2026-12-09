@@ -10,8 +10,12 @@ import {
   TipoAjusteEstoque,
   TipoMovimentacaoEstoque,
 } from '../../../src/models/estoque/estoque.model';
+import { SaldoEstoqueResponseDto } from '../../../src/models/estoque/estoque-response.dto';
+import { EstoqueFiltroDto } from '../../../src/models/estoque/estoque-filtro.dto';
+import { HistoricoMovimentacaoFiltroDto } from '../../../src/models/estoque/historico-movimentacao-filtro.dto';
 import { RegistrarAjusteEstoqueDto } from '../../../src/models/estoque/registrar-ajuste.dto';
 import { RegistrarEntradaEstoqueDto } from '../../../src/models/estoque/registrar-entrada.dto';
+import { RegistrarSaidaEstoqueDto } from '../../../src/models/estoque/registrar-saida.dto';
 import { SituacaoProduto } from '../../../src/models/produto/produto.model';
 import { EstoqueRepository } from '../../../src/repositories/estoque.repository';
 import { OrcamentoRepository } from '../../../src/repositories/orcamento.repository';
@@ -27,6 +31,7 @@ import {
 describe('EstoqueService (CU04 – Manter Estoque)', () => {
   let estoqueService: EstoqueService;
   let produtoService: ProdutoService;
+  let estoqueRepository: EstoqueRepository;
 
   const usuarioMock: UsuarioAutenticado = {
     id: 'user-estoque-1',
@@ -48,6 +53,7 @@ describe('EstoqueService (CU04 – Manter Estoque)', () => {
 
     estoqueService = module.get<EstoqueService>(EstoqueService);
     produtoService = module.get<ProdutoService>(ProdutoService);
+    estoqueRepository = module.get<EstoqueRepository>(EstoqueRepository);
   });
 
   it('deve ser instanciado corretamente', () => {
@@ -525,6 +531,706 @@ describe('EstoqueService (CU04 – Manter Estoque)', () => {
           usuarioMock,
         ),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('Alertas por limiteMinimoEstoque e produtos inativos', () => {
+    it('deve calcular statusEstoque conforme limiteMinimoEstoque customizado (10 -> Estoque baixo, 11 -> Em estoque, 0 -> Sem estoque)', async () => {
+      const produto = await produtoService.criar(
+        {
+          codigo: 'LIM-10',
+          nome: 'Produto Limite 10',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 30,
+          limiteMinimoEstoque: 10,
+        },
+        usuarioMock,
+      );
+
+      const saldoZero = await estoqueService.consultarSaldoProduto(produto.id);
+      expect(saldoZero.limiteMinimoEstoque).toBe(10);
+      expect(saldoZero.statusEstoque).toBe(StatusNivelEstoque.SEM_ESTOQUE);
+      expect(saldoZero.abaixoNivelRecomendado).toBe(true);
+
+      await estoqueService.registrarEntrada(
+        {
+          produtoId: produto.id,
+          quantidade: 10,
+          motivo: MotivoEntradaEstoque.COMPRA,
+        },
+        usuarioMock,
+      );
+
+      const saldoNoLimite = await estoqueService.consultarSaldoProduto(
+        produto.id,
+      );
+      expect(saldoNoLimite.statusEstoque).toBe(
+        StatusNivelEstoque.ESTOQUE_BAIXO,
+      );
+      expect(saldoNoLimite.abaixoNivelRecomendado).toBe(true);
+
+      const consultaNoLimite = await estoqueService.consultarEstoque();
+      expect(consultaNoLimite.totalEstoqueBaixo).toBe(1);
+      expect(consultaNoLimite.itens[0].limiteMinimoEstoque).toBe(10);
+
+      await estoqueService.registrarEntrada(
+        {
+          produtoId: produto.id,
+          quantidade: 1,
+          motivo: MotivoEntradaEstoque.REPOSICAO,
+        },
+        usuarioMock,
+      );
+
+      const saldoAcima = await estoqueService.consultarSaldoProduto(produto.id);
+      expect(saldoAcima.statusEstoque).toBe(StatusNivelEstoque.EM_ESTOQUE);
+      expect(saldoAcima.abaixoNivelRecomendado).toBe(false);
+
+      const consultaAcima = await estoqueService.consultarEstoque();
+      expect(consultaAcima.totalEstoqueBaixo).toBe(0);
+    });
+
+    it('deve tratar limiteMinimoEstoque = 0 sem cair no padrão 30 (Review Focus #3)', async () => {
+      expect(SaldoEstoqueResponseDto.calcularStatusEstoque(1, 0)).toBe(
+        StatusNivelEstoque.EM_ESTOQUE,
+      );
+      expect(SaldoEstoqueResponseDto.calcularStatusEstoque(0, 0)).toBe(
+        StatusNivelEstoque.SEM_ESTOQUE,
+      );
+
+      const produto = await produtoService.criar(
+        {
+          codigo: 'LIM-ZERO',
+          nome: 'Produto Limite Zero',
+          categoria: 'Acessórios',
+          unidadeMedida: 'un.',
+          valorUnitario: 12,
+          limiteMinimoEstoque: 0,
+        },
+        usuarioMock,
+      );
+
+      const consultaZero = await estoqueService.consultarEstoque();
+      expect(consultaZero.totalEstoqueBaixo).toBe(1);
+      expect(consultaZero.itens[0].statusEstoque).toBe(
+        StatusNivelEstoque.SEM_ESTOQUE,
+      );
+      expect(consultaZero.itens[0].abaixoNivelRecomendado).toBe(true);
+      expect(consultaZero.itens[0].limiteMinimoEstoque).toBe(0);
+
+      await estoqueService.registrarEntrada(
+        {
+          produtoId: produto.id,
+          quantidade: 1,
+          motivo: MotivoEntradaEstoque.COMPRA,
+        },
+        usuarioMock,
+      );
+
+      const consultaComUm = await estoqueService.consultarEstoque();
+      expect(consultaComUm.totalEstoqueBaixo).toBe(0);
+      expect(consultaComUm.itens[0].statusEstoque).toBe(
+        StatusNivelEstoque.EM_ESTOQUE,
+      );
+      expect(consultaComUm.itens[0].abaixoNivelRecomendado).toBe(false);
+    });
+
+    it('deve excluir produto inativo de totalEstoqueBaixo, mantendo-o visível em consultarEstoque e listarOpcoesProdutos', async () => {
+      const ativo = await produtoService.criar(
+        {
+          codigo: 'AT-01',
+          nome: 'Produto Ativo Normal',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 40,
+          limiteMinimoEstoque: 10,
+        },
+        usuarioMock,
+      );
+      await estoqueService.registrarEntrada(
+        {
+          produtoId: ativo.id,
+          quantidade: 25,
+          motivo: MotivoEntradaEstoque.COMPRA,
+        },
+        usuarioMock,
+      );
+
+      const inativo = await produtoService.criar(
+        {
+          codigo: 'IN-01',
+          nome: 'Produto Inativo Zerado',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 40,
+        },
+        usuarioMock,
+      );
+      await produtoService.atualizar(
+        inativo.id,
+        { situacao: SituacaoProduto.INATIVO },
+        usuarioMock,
+      );
+
+      const estoque = await estoqueService.consultarEstoque();
+      expect(estoque.total).toBe(2);
+      expect(estoque.totalEstoqueBaixo).toBe(0);
+
+      const opcoes = await estoqueService.listarOpcoesProdutos();
+      expect(opcoes).toHaveLength(2);
+      const opcaoInativo = opcoes.find((o) => o.produtoId === inativo.id);
+      expect(opcaoInativo).toEqual({
+        produtoId: inativo.id,
+        codigo: 'IN-01',
+        nome: 'Produto Inativo Zerado',
+        unidadeMedida: 'barra',
+        situacao: SituacaoProduto.INATIVO,
+        quantidadeAtual: 0,
+      });
+    });
+  });
+
+  describe('Controle de lotes no estoque', () => {
+    it('deve manter múltiplos lotes por produto, consolidar saldo total e registrar saldo do lote nas movimentações', async () => {
+      const produto = await produtoService.criar(
+        {
+          codigo: 'LOT-01',
+          nome: 'Forro PVC Lotes',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 45,
+        },
+        usuarioMock,
+      );
+
+      const entA = await estoqueService.registrarEntrada(
+        {
+          produtoId: produto.id,
+          quantidade: 10,
+          motivo: MotivoEntradaEstoque.COMPRA,
+          lote: '  LOTE-A  ',
+        },
+        usuarioMock,
+      );
+      expect(entA.lote).toBe('LOTE-A');
+      expect(entA.saldoAnterior).toBe(0);
+      expect(entA.saldoPosterior).toBe(10);
+      expect(entA.saldoLoteAnterior).toBe(0);
+      expect(entA.saldoLotePosterior).toBe(10);
+
+      const entB = await estoqueService.registrarEntrada(
+        {
+          produtoId: produto.id,
+          quantidade: 20,
+          motivo: MotivoEntradaEstoque.REPOSICAO,
+          lote: 'LOTE-B',
+        },
+        usuarioMock,
+      );
+      expect(entB.lote).toBe('LOTE-B');
+      expect(entB.saldoAnterior).toBe(10);
+      expect(entB.saldoPosterior).toBe(30);
+      expect(entB.saldoLoteAnterior).toBe(0);
+      expect(entB.saldoLotePosterior).toBe(20);
+
+      const saldoAntesSaida = await estoqueService.consultarSaldoProduto(
+        produto.id,
+      );
+      expect(saldoAntesSaida.quantidadeAtual).toBe(30);
+      expect(saldoAntesSaida.lotes).toHaveLength(2);
+      expect(saldoAntesSaida.lotes[0]).toEqual(
+        expect.objectContaining({ lote: 'LOTE-A', quantidadeAtual: 10 }),
+      );
+      expect(saldoAntesSaida.lotes[1]).toEqual(
+        expect.objectContaining({ lote: 'LOTE-B', quantidadeAtual: 20 }),
+      );
+
+      const listagemAntesSaida = await estoqueService.consultarEstoque();
+      expect(listagemAntesSaida.itens[0].lotes).toEqual([
+        expect.objectContaining({ lote: 'LOTE-A', quantidadeAtual: 10 }),
+        expect.objectContaining({ lote: 'LOTE-B', quantidadeAtual: 20 }),
+      ]);
+
+      const saidaA = await estoqueService.registrarSaida(
+        {
+          produtoId: produto.id,
+          quantidade: 5,
+          motivo: MotivoSaidaEstoque.USO,
+          lote: 'LOTE-A',
+        },
+        usuarioMock,
+      );
+      expect(saidaA.lote).toBe('LOTE-A');
+      expect(saidaA.saldoAnterior).toBe(30);
+      expect(saidaA.saldoPosterior).toBe(25);
+      expect(saidaA.saldoLoteAnterior).toBe(10);
+      expect(saidaA.saldoLotePosterior).toBe(5);
+
+      const saldoAposSaida = await estoqueService.consultarSaldoProduto(
+        produto.id,
+      );
+      expect(saldoAposSaida.quantidadeAtual).toBe(25);
+      expect(saldoAposSaida.lotes).toEqual([
+        expect.objectContaining({ lote: 'LOTE-A', quantidadeAtual: 5 }),
+        expect.objectContaining({ lote: 'LOTE-B', quantidadeAtual: 20 }),
+      ]);
+    });
+
+    it('deve bloquear saída ou redução acima do saldo do lote mesmo com saldo total suficiente (Review Focus #1)', async () => {
+      const produto = await produtoService.criar(
+        {
+          codigo: 'LOT-NEG',
+          nome: 'Forro Bloqueio Lote',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 50,
+        },
+        usuarioMock,
+      );
+
+      await estoqueService.registrarEntrada(
+        {
+          produtoId: produto.id,
+          quantidade: 10,
+          motivo: MotivoEntradaEstoque.COMPRA,
+          lote: 'LOTE-A',
+        },
+        usuarioMock,
+      );
+      await estoqueService.registrarEntrada(
+        {
+          produtoId: produto.id,
+          quantidade: 20,
+          motivo: MotivoEntradaEstoque.COMPRA,
+          lote: 'LOTE-B',
+        },
+        usuarioMock,
+      );
+
+      let erroSaida: unknown;
+      try {
+        await estoqueService.registrarSaida(
+          {
+            produtoId: produto.id,
+            quantidade: 15,
+            motivo: MotivoSaidaEstoque.USO,
+            lote: 'LOTE-A',
+          },
+          usuarioMock,
+        );
+      } catch (err) {
+        erroSaida = err;
+      }
+
+      expect(erroSaida).toBeInstanceOf(BadRequestException);
+      expect((erroSaida as BadRequestException).getResponse()).toEqual(
+        expect.objectContaining({
+          campo: 'quantidade',
+          saldoDisponivel: 10,
+        }),
+      );
+
+      let erroAjuste: unknown;
+      try {
+        await estoqueService.registrarAjuste(
+          {
+            produtoId: produto.id,
+            tipoAjuste: TipoAjusteEstoque.REDUZIR,
+            quantidade: 15,
+            justificativa: 'Tentativa de redução acima do lote A',
+            lote: 'LOTE-A',
+          },
+          usuarioMock,
+        );
+      } catch (err) {
+        erroAjuste = err;
+      }
+
+      expect(erroAjuste).toBeInstanceOf(BadRequestException);
+      expect((erroAjuste as BadRequestException).getResponse()).toEqual(
+        expect.objectContaining({
+          campo: 'quantidade',
+          saldoDisponivel: 10,
+        }),
+      );
+
+      const saldo = await estoqueService.consultarSaldoProduto(produto.id);
+      expect(saldo.quantidadeAtual).toBe(30);
+      expect(saldo.lotes).toEqual([
+        expect.objectContaining({ lote: 'LOTE-A', quantidadeAtual: 10 }),
+        expect.objectContaining({ lote: 'LOTE-B', quantidadeAtual: 20 }),
+      ]);
+    });
+
+    it('deve preservar continuidade de saldo legado sem lote ao consultar, dar entrada em novo lote e dar saída sem lote (Review Focus #2)', async () => {
+      const produto = await produtoService.criar(
+        {
+          codigo: 'LEG-01',
+          nome: 'Produto Saldo Legado',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 35,
+        },
+        usuarioMock,
+      );
+
+      // Simula saldo legado pré-existente em item_estoque sem linhas em item_estoque_lote
+      await estoqueRepository.atualizarSaldo(produto.id, 25);
+
+      const saldoInicial = await estoqueService.consultarSaldoProduto(
+        produto.id,
+      );
+      expect(saldoInicial.quantidadeAtual).toBe(25);
+      expect(saldoInicial.lotes).toEqual([
+        expect.objectContaining({ lote: null, quantidadeAtual: 25 }),
+      ]);
+
+      await estoqueService.registrarEntrada(
+        {
+          produtoId: produto.id,
+          quantidade: 10,
+          motivo: MotivoEntradaEstoque.COMPRA,
+          lote: 'LOTE-A',
+        },
+        usuarioMock,
+      );
+
+      const saldoComNovoLote = await estoqueService.consultarSaldoProduto(
+        produto.id,
+      );
+      expect(saldoComNovoLote.quantidadeAtual).toBe(35);
+      expect(saldoComNovoLote.lotes).toEqual([
+        expect.objectContaining({ lote: 'LOTE-A', quantidadeAtual: 10 }),
+        expect.objectContaining({ lote: null, quantidadeAtual: 25 }),
+      ]);
+
+      const saidaLegado = await estoqueService.registrarSaida(
+        {
+          produtoId: produto.id,
+          quantidade: 10,
+          motivo: MotivoSaidaEstoque.CONSUMO,
+        },
+        usuarioMock,
+      );
+      expect(saidaLegado.lote).toBeNull();
+      expect(saidaLegado.saldoAnterior).toBe(35);
+      expect(saidaLegado.saldoPosterior).toBe(25);
+      expect(saidaLegado.saldoLoteAnterior).toBe(25);
+      expect(saidaLegado.saldoLotePosterior).toBe(15);
+
+      const saldoFinal = await estoqueService.consultarSaldoProduto(produto.id);
+      expect(saldoFinal.quantidadeAtual).toBe(25);
+      expect(saldoFinal.lotes).toEqual([
+        expect.objectContaining({ lote: 'LOTE-A', quantidadeAtual: 10 }),
+        expect.objectContaining({ lote: null, quantidadeAtual: 15 }),
+      ]);
+
+      // Produto legado com saída direta sem entrada prévia e bloqueio em lote nomeado inexistente
+      const produtoLegadoDireto = await produtoService.criar(
+        {
+          codigo: 'LEG-02',
+          nome: 'Produto Saldo Legado Direto',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 35,
+        },
+        usuarioMock,
+      );
+      await estoqueRepository.atualizarSaldo(produtoLegadoDireto.id, 25);
+
+      await expect(
+        estoqueService.registrarSaida(
+          {
+            produtoId: produtoLegadoDireto.id,
+            quantidade: 5,
+            motivo: MotivoSaidaEstoque.USO,
+            lote: 'LOTE-INEXISTENTE',
+          },
+          usuarioMock,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      const saidaDiretaLegado = await estoqueService.registrarSaida(
+        {
+          produtoId: produtoLegadoDireto.id,
+          quantidade: 10,
+          motivo: MotivoSaidaEstoque.USO,
+        },
+        usuarioMock,
+      );
+      expect(saidaDiretaLegado.lote).toBeNull();
+      expect(saidaDiretaLegado.saldoLoteAnterior).toBe(25);
+      expect(saidaDiretaLegado.saldoLotePosterior).toBe(15);
+      expect(saidaDiretaLegado.saldoAnterior).toBe(25);
+      expect(saidaDiretaLegado.saldoPosterior).toBe(15);
+    });
+
+    it('deve herdar lote da movimentação de origem no ajuste quando lote for omitido', async () => {
+      const produto = await produtoService.criar(
+        {
+          codigo: 'LOT-ORI',
+          nome: 'Produto Origem Lote',
+          categoria: 'Perfis',
+          unidadeMedida: 'barra',
+          valorUnitario: 25,
+        },
+        usuarioMock,
+      );
+
+      const entradaOrigem = await estoqueService.registrarEntrada(
+        {
+          produtoId: produto.id,
+          quantidade: 20,
+          motivo: MotivoEntradaEstoque.COMPRA,
+          lote: 'LOTE-ORIGEM',
+        },
+        usuarioMock,
+      );
+
+      const ajusteHerdado = await estoqueService.registrarAjuste(
+        {
+          produtoId: produto.id,
+          tipoAjuste: TipoAjusteEstoque.REDUZIR,
+          quantidade: 4,
+          justificativa: 'Divergência de contagem no lote original',
+          movimentacaoOrigemId: entradaOrigem.id,
+        },
+        usuarioMock,
+      );
+
+      expect(ajusteHerdado.lote).toBe('LOTE-ORIGEM');
+      expect(ajusteHerdado.saldoAnterior).toBe(20);
+      expect(ajusteHerdado.saldoPosterior).toBe(16);
+      expect(ajusteHerdado.saldoLoteAnterior).toBe(20);
+      expect(ajusteHerdado.saldoLotePosterior).toBe(16);
+    });
+
+    it('deve ocultar lote zerado em lotes[] mantendo o histórico de movimentações', async () => {
+      const produto = await produtoService.criar(
+        {
+          codigo: 'LOT-ZERO',
+          nome: 'Produto Lote Zerado',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 32,
+        },
+        usuarioMock,
+      );
+
+      await estoqueService.registrarEntrada(
+        {
+          produtoId: produto.id,
+          quantidade: 10,
+          motivo: MotivoEntradaEstoque.COMPRA,
+          lote: 'LOTE-A',
+        },
+        usuarioMock,
+      );
+      await estoqueService.registrarEntrada(
+        {
+          produtoId: produto.id,
+          quantidade: 20,
+          motivo: MotivoEntradaEstoque.COMPRA,
+          lote: 'LOTE-B',
+        },
+        usuarioMock,
+      );
+
+      const saidaTotalLoteA = await estoqueService.registrarSaida(
+        {
+          produtoId: produto.id,
+          quantidade: 10,
+          motivo: MotivoSaidaEstoque.USO,
+          lote: 'LOTE-A',
+        },
+        usuarioMock,
+      );
+      expect(saidaTotalLoteA.saldoLotePosterior).toBe(0);
+
+      const saldo = await estoqueService.consultarSaldoProduto(produto.id);
+      expect(saldo.quantidadeAtual).toBe(20);
+      expect(saldo.lotes).toEqual([
+        expect.objectContaining({ lote: 'LOTE-B', quantidadeAtual: 20 }),
+      ]);
+
+      const histLoteA = await estoqueService.consultarHistorico({
+        lote: 'LOTE-A',
+      });
+      expect(histLoteA.total).toBe(2);
+    });
+  });
+
+  describe('Paginação em consultarEstoque e consultarHistorico + validação de DTOs', () => {
+    it('deve paginar estoque e histórico (page 2, limit 5), preservar totalEstoqueBaixo global e filtrar histórico por lote case-insensitive', async () => {
+      const produtosCriados: string[] = [];
+      for (let i = 1; i <= 12; i++) {
+        const codigo = `PAG-${String(i).padStart(2, '0')}`;
+        const nome = `Item Estoque ${String(i).padStart(2, '0')}`;
+        const p = await produtoService.criar(
+          {
+            codigo,
+            nome,
+            categoria: 'Forro de PVC',
+            unidadeMedida: 'barra',
+            valorUnitario: 30,
+            limiteMinimoEstoque: 30,
+          },
+          usuarioMock,
+        );
+        produtosCriados.push(p.id);
+
+        // 3 primeiros produtos ficam abaixo do limite (<= 30); os demais acima (> 30)
+        const quantidade = i <= 3 ? 10 : 50;
+        const lote = i % 2 === 0 ? 'LOTE-B' : 'LOTE-A';
+        await estoqueService.registrarEntrada(
+          {
+            produtoId: p.id,
+            quantidade,
+            motivo: MotivoEntradaEstoque.COMPRA,
+            lote,
+            data: new Date(Date.UTC(2026, 10, i, 12, 0, 0)).toISOString(),
+          },
+          usuarioMock,
+        );
+      }
+
+      const pagina2Estoque = await estoqueService.consultarEstoque({
+        page: 2,
+        limit: 5,
+      });
+      expect(pagina2Estoque.total).toBe(12);
+      expect(pagina2Estoque.page).toBe(2);
+      expect(pagina2Estoque.limit).toBe(5);
+      expect(pagina2Estoque.totalPages).toBe(3);
+      expect(pagina2Estoque.totalEstoqueBaixo).toBe(3);
+      expect(pagina2Estoque.itens).toHaveLength(5);
+      expect(pagina2Estoque.itens.map((i) => i.nome)).toEqual([
+        'Item Estoque 06',
+        'Item Estoque 07',
+        'Item Estoque 08',
+        'Item Estoque 09',
+        'Item Estoque 10',
+      ]);
+
+      const buscaFiltrada = await estoqueService.consultarEstoque({
+        nome: 'Item Estoque 12',
+        page: 1,
+        limit: 5,
+      });
+      expect(buscaFiltrada.total).toBe(1);
+      expect(buscaFiltrada.totalEstoqueBaixo).toBe(3);
+      expect(buscaFiltrada.itens).toHaveLength(1);
+
+      const estoqueForaIntervalo = await estoqueService.consultarEstoque({
+        page: 99,
+        limit: 5,
+      });
+      expect(estoqueForaIntervalo.itens).toEqual([]);
+      expect(estoqueForaIntervalo.total).toBe(12);
+      expect(estoqueForaIntervalo.page).toBe(99);
+      expect(estoqueForaIntervalo.totalPages).toBe(3);
+      expect(estoqueForaIntervalo.mensagem).toBeUndefined();
+
+      const pagina2Hist = await estoqueService.consultarHistorico({
+        page: 2,
+        limit: 5,
+      });
+      expect(pagina2Hist.total).toBe(12);
+      expect(pagina2Hist.page).toBe(2);
+      expect(pagina2Hist.limit).toBe(5);
+      expect(pagina2Hist.totalPages).toBe(3);
+      expect(pagina2Hist.movimentacoes).toHaveLength(5);
+
+      const histForaIntervalo = await estoqueService.consultarHistorico({
+        page: 99,
+        limit: 5,
+      });
+      expect(histForaIntervalo.movimentacoes).toEqual([]);
+      expect(histForaIntervalo.total).toBe(12);
+      expect(histForaIntervalo.page).toBe(99);
+      expect(histForaIntervalo.totalPages).toBe(3);
+      expect(histForaIntervalo.mensagem).toBeUndefined();
+
+      const histLoteA = await estoqueService.consultarHistorico({
+        lote: 'lote-a',
+      });
+      expect(histLoteA.total).toBe(6);
+      expect(histLoteA.movimentacoes.every((m) => m.lote === 'LOTE-A')).toBe(
+        true,
+      );
+    });
+
+    it('deve validar query params e campos de lote nos DTOs sob whitelist/forbidNonWhitelisted (Review Focus #4)', () => {
+      const filtroValido = plainToInstance(EstoqueFiltroDto, {
+        nome: 'PVC',
+        estoqueBaixo: 'true',
+        page: '2',
+        limit: '10',
+      });
+      expect(
+        validateSync(filtroValido, {
+          whitelist: true,
+          forbidNonWhitelisted: true,
+        }),
+      ).toHaveLength(0);
+      expect(filtroValido.page).toBe(2);
+      expect(filtroValido.limit).toBe(10);
+
+      const filtroInvalido = plainToInstance(EstoqueFiltroDto, {
+        page: '0',
+        limit: '101',
+        estoqueBaixo: 'sim',
+      });
+      expect(validateSync(filtroInvalido).length).toBeGreaterThanOrEqual(3);
+
+      const histValido = plainToInstance(HistoricoMovimentacaoFiltroDto, {
+        lote: 'LOTE-A',
+        page: '2',
+        limit: '5',
+      });
+      expect(
+        validateSync(histValido, {
+          whitelist: true,
+          forbidNonWhitelisted: true,
+        }),
+      ).toHaveLength(0);
+
+      const histInvalido = plainToInstance(HistoricoMovimentacaoFiltroDto, {
+        page: 0,
+        limit: 101,
+      });
+      expect(validateSync(histInvalido).length).toBeGreaterThanOrEqual(2);
+
+      const entradaValida = plainToInstance(RegistrarEntradaEstoqueDto, {
+        produtoId: 'prod-1',
+        quantidade: 5,
+        motivo: MotivoEntradaEstoque.COMPRA,
+        lote: 'LOTE-2026-01',
+      });
+      expect(
+        validateSync(entradaValida, {
+          whitelist: true,
+          forbidNonWhitelisted: true,
+        }),
+      ).toHaveLength(0);
+
+      const saidaInvalida = plainToInstance(RegistrarSaidaEstoqueDto, {
+        produtoId: 'prod-1',
+        quantidade: 5,
+        motivo: MotivoSaidaEstoque.USO,
+        lote: 'L'.repeat(61),
+      });
+      expect(validateSync(saidaInvalida).length).toBeGreaterThan(0);
+
+      const ajusteInvalido = plainToInstance(RegistrarAjusteEstoqueDto, {
+        produtoId: 'prod-1',
+        tipoAjuste: TipoAjusteEstoque.ACRESCENTAR,
+        quantidade: 5,
+        justificativa: 'Conferência',
+        lote: 'L'.repeat(61),
+      });
+      expect(validateSync(ajusteInvalido).length).toBeGreaterThan(0);
     });
   });
 });

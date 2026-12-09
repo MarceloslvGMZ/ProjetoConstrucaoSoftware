@@ -1,12 +1,13 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import { PaginacaoQueryDto } from '../common/paginacao-query.dto';
 import { TipoMovimentacaoEstoque } from './estoque.model';
 
 /**
  * Filtros para consulta do histórico de movimentações de estoque (CU04 – UC05).
  */
-export class HistoricoMovimentacaoFiltroDto {
+export class HistoricoMovimentacaoFiltroDto extends PaginacaoQueryDto {
   @ApiPropertyOptional({
     example: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
     description: 'Filtrar movimentações por ID exato do produto',
@@ -64,4 +65,14 @@ export class HistoricoMovimentacaoFiltroDto {
   @IsString()
   @IsOptional()
   periodoFinal?: string;
+
+  @ApiPropertyOptional({
+    example: 'LOTE-2026-01',
+    maxLength: 60,
+    description: 'Filtrar movimentações por código de lote (busca parcial)',
+  })
+  @IsString()
+  @MaxLength(60, { message: 'O lote deve ter no máximo 60 caracteres' })
+  @IsOptional()
+  lote?: string;
 }
