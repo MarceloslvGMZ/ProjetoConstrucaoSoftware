@@ -2,6 +2,10 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { apiUrl } from '../../core/api-base-url';
+import {
+  PaginacaoMetaDto,
+  aplicarParamsPaginacao,
+} from '../../shared/ui/pagination/paginacao-api';
 
 export type SituacaoAgendamento =
   | 'Agendado'
@@ -34,8 +38,7 @@ export interface AgendamentoDto {
   criadoEm: string;
 }
 
-export interface AgendaListaDto {
-  total: number;
+export interface AgendaListaDto extends PaginacaoMetaDto {
   agendamentos: AgendamentoDto[];
 }
 
@@ -49,6 +52,8 @@ export class AgendaApi {
     dataFim?: string;
     situacao?: SituacaoAgendamento;
     cliente?: string;
+    page?: number;
+    limit?: number;
   }): Observable<AgendaListaDto> {
     let params = new HttpParams();
     if (f.data) params = params.set('data', f.data);
@@ -56,6 +61,7 @@ export class AgendaApi {
     if (f.dataFim) params = params.set('dataFim', f.dataFim);
     if (f.situacao) params = params.set('situacao', f.situacao);
     if (f.cliente?.trim()) params = params.set('cliente', f.cliente.trim());
+    params = aplicarParamsPaginacao(params, f);
     return this.http.get<AgendaListaDto>(apiUrl('/agenda'), { params });
   }
 

@@ -15,6 +15,11 @@ import { Dialog } from '../../shared/ui/dialog/dialog';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { FormField } from '../../shared/ui/form-field/form-field';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
+import {
+  PAGINA_TAMANHO_PADRAO,
+  resolverPaginaAposListagem,
+} from '../../shared/ui/pagination/paginacao-api';
+import { Pagination } from '../../shared/ui/pagination/pagination';
 import { StatusBadge } from '../../shared/ui/status-badge/status-badge';
 import {
   PapelCalculoProduto,
@@ -37,6 +42,7 @@ import {
     Dialog,
     ConfirmDialog,
     FormField,
+    Pagination,
   ],
   templateUrl: './produtos.page.html',
   styleUrl: './produtos.page.css',
@@ -63,6 +69,8 @@ export class ProdutosPage implements OnInit {
   readonly erroForm = signal<string | null>(null);
   readonly produtos = signal<ProdutoDto[]>([]);
   readonly total = signal(0);
+  readonly pagina = signal(1);
+  readonly tamanhoPagina = PAGINA_TAMANHO_PADRAO;
 
   readonly busca = signal('');
   readonly categoria = signal('');
@@ -82,6 +90,7 @@ export class ProdutosPage implements OnInit {
     categoria: ['Forros', Validators.required],
     unidadeMedida: ['un', Validators.required],
     valorUnitario: [0, [Validators.required, Validators.min(0)]],
+    limiteMinimoEstoque: [30, [Validators.required, Validators.min(0)]],
     coeficienteConsumo: [null as number | null],
     papelCalculo: ['' as PapelCalculoProduto | ''],
     tipoAcabamento: [''],
@@ -105,9 +114,24 @@ export class ProdutosPage implements OnInit {
         busca: this.busca() || undefined,
         categoria: this.categoria() || undefined,
         situacao: this.situacao() || undefined,
+        page: this.pagina(),
+        limit: this.tamanhoPagina,
       })
       .subscribe({
         next: (res) => {
+          const paginaRecuada = resolverPaginaAposListagem(
+            this.pagina(),
+            res.produtos.length,
+            res,
+          );
+          if (paginaRecuada !== null) {
+            this.pagina.set(paginaRecuada);
+            this.carregar();
+            return;
+          }
+          if (res.total === 0) {
+            this.pagina.set(1);
+          }
           this.produtos.set(res.produtos);
           this.total.set(res.total);
           this.carregando.set(false);
@@ -119,10 +143,21 @@ export class ProdutosPage implements OnInit {
       });
   }
 
+  aplicarFiltros(): void {
+    this.pagina.set(1);
+    this.carregar();
+  }
+
   limparFiltros(): void {
     this.busca.set('');
     this.categoria.set('');
     this.situacao.set('');
+    this.pagina.set(1);
+    this.carregar();
+  }
+
+  irParaPagina(pagina: number): void {
+    this.pagina.set(pagina);
     this.carregar();
   }
 
@@ -136,6 +171,7 @@ export class ProdutosPage implements OnInit {
       categoria: 'Forros',
       unidadeMedida: 'un',
       valorUnitario: 0,
+      limiteMinimoEstoque: 30,
       coeficienteConsumo: null,
       papelCalculo: '',
       tipoAcabamento: '',
@@ -156,6 +192,7 @@ export class ProdutosPage implements OnInit {
       categoria: produto.categoria,
       unidadeMedida: produto.unidadeMedida,
       valorUnitario: produto.valorUnitario,
+      limiteMinimoEstoque: produto.limiteMinimoEstoque ?? 30,
       coeficienteConsumo: produto.coeficienteConsumo,
       papelCalculo: produto.papelCalculo ?? '',
       tipoAcabamento: produto.tipoAcabamento ?? '',
@@ -218,6 +255,7 @@ export class ProdutosPage implements OnInit {
           categoria: raw.categoria,
           unidadeMedida: raw.unidadeMedida.trim(),
           valorUnitario: Number(raw.valorUnitario),
+          limiteMinimoEstoque: Number(raw.limiteMinimoEstoque),
           coeficienteConsumo: calculo.coeficienteConsumo,
           papelCalculo: calculo.papelCalculo,
           tipoAcabamento: calculo.tipoAcabamento,
@@ -236,6 +274,7 @@ export class ProdutosPage implements OnInit {
         categoria: raw.categoria,
         unidadeMedida: raw.unidadeMedida.trim(),
         valorUnitario: Number(raw.valorUnitario),
+        limiteMinimoEstoque: Number(raw.limiteMinimoEstoque),
         coeficienteConsumo: calculo.coeficienteConsumo,
         papelCalculo: calculo.papelCalculo,
         tipoAcabamento: calculo.tipoAcabamento,
@@ -278,6 +317,20 @@ export class ProdutosPage implements OnInit {
       return 'Obrigatório na régua. Este texto vira a opção de forro na calculadora.';
     }
     return 'Deixe vazio para o acessório valer em qualquer acabamento.';
+  }
+
+  erroLimiteMinimo(): string | undefined {
+    const ctrl = this.form.controls.limiteMinimoEstoque;
+    if (!this.envioTentado() && !ctrl.touched) {
+      return undefined;
+    }
+    if (ctrl.hasError('required')) {
+      return 'Informe o limite mínimo de estoque.';
+    }
+    if (ctrl.hasError('min')) {
+      return 'O limite mínimo não pode ser negativo.';
+    }
+    return undefined;
   }
 
   erroCoeficiente(): string | undefined {

@@ -36,7 +36,7 @@
         <input
           type="date"
           [(ngModel)]="periodoInicial"
-          (ngModelChange)="carregar()"
+          (ngModelChange)="aplicarFiltros()"
           name="pi"
         />
       </label>
@@ -44,12 +44,12 @@
         <input
           type="date"
           [(ngModel)]="periodoFinal"
-          (ngModelChange)="carregar()"
+          (ngModelChange)="aplicarFiltros()"
           name="pf"
         />
       </label>
       <label class="filter">Situação
-        <select [(ngModel)]="situacao" (ngModelChange)="carregar()" name="sit">
+        <select [(ngModel)]="situacao" (ngModelChange)="aplicarFiltros()" name="sit">
           <option value="">Todas as situações</option>
           @for (s of situacoes; track s) {
             <option [value]="s">{{ s }}</option>
@@ -57,7 +57,7 @@
         </select>
       </label>
       <div class="filters__actions">
-        <app-button type="button" (clicked)="carregar()">Filtrar</app-button>
+        <app-button type="button" (clicked)="aplicarFiltros()">Filtrar</app-button>
       </div>
     </div>
   </section>
@@ -110,6 +110,15 @@
           </li>
         }
       </ul>
+
+      @if (total() > 0) {
+        <app-pagination
+          [totalItems]="total()"
+          [pageSize]="tamanhoPagina"
+          [page]="pagina()"
+          (pageChange)="irParaPagina($event)"
+        />
+      }
     }
   </section>
 </section>

@@ -37,7 +37,7 @@
         </select>
       </label>
       <div class="filters__actions">
-        <app-button type="button" (clicked)="carregar()">Filtrar</app-button>
+        <app-button type="button" (clicked)="aplicarFiltros()">Filtrar</app-button>
         <app-button type="button" variant="secondary" (clicked)="limparFiltros()">
           Limpar
         </app-button>
@@ -134,6 +134,15 @@
           </article>
         }
       </div>
+
+      @if (total() > 0) {
+        <app-pagination
+          [totalItems]="total()"
+          [pageSize]="tamanhoPagina"
+          [page]="pagina()"
+          (pageChange)="irParaPagina($event)"
+        />
+      }
     }
   </div>
 </section>
@@ -171,6 +180,20 @@
     </app-form-field>
     <app-form-field label="Valor unitário" forId="prod-valor">
       <input id="prod-valor" type="number" min="0" step="0.01" formControlName="valorUnitario" />
+    </app-form-field>
+    <app-form-field
+      label="Limite mínimo de estoque"
+      forId="prod-limite-minimo"
+      help="Saldo abaixo deste limite gera alerta de estoque baixo."
+      [error]="erroLimiteMinimo()"
+    >
+      <input
+        id="prod-limite-minimo"
+        type="number"
+        min="0"
+        step="any"
+        formControlName="limiteMinimoEstoque"
+      />
     </app-form-field>
     <app-form-field
       label="Coeficiente de consumo"
@@ -240,6 +263,7 @@
         <div><dt>Papel no cálculo</dt><dd>{{ rotuloPapel(p.papelCalculo) }}</dd></div>
         <div><dt>Tipo de acabamento</dt><dd>{{ p.tipoAcabamento || '—' }}</dd></div>
         <div><dt>Saldo atual</dt><dd>{{ p.saldoEstoque }} {{ p.unidadeMedida }}</dd></div>
+        <div><dt>Limite mínimo de estoque</dt><dd>{{ p.limiteMinimoEstoque }} {{ p.unidadeMedida }}</dd></div>
         <div><dt>Situação</dt><dd>{{ p.situacao }}</dd></div>
         <div><dt>Descrição</dt><dd>{{ p.descricao || '—' }}</dd></div>
       </dl>

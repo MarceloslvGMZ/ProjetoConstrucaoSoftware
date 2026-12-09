@@ -31,6 +31,11 @@ import { Dialog } from '../../shared/ui/dialog/dialog';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { FormField } from '../../shared/ui/form-field/form-field';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
+import {
+  PAGINA_TAMANHO_PADRAO,
+  resolverPaginaAposListagem,
+} from '../../shared/ui/pagination/paginacao-api';
+import { Pagination } from '../../shared/ui/pagination/pagination';
 import { StatusBadge } from '../../shared/ui/status-badge/status-badge';
 import {
   cpfCnpjOpcionalValidator,
@@ -63,6 +68,7 @@ import {
     Dialog,
     FormField,
     ConfirmDialog,
+    Pagination,
   ],
   templateUrl: './agenda.page.html',
   styleUrl: './agenda.page.css',
@@ -94,6 +100,9 @@ export class AgendaPage implements OnInit, OnDestroy {
   filtroSituacao: SituacaoAgendamento | '' = '';
 
   readonly lista = signal<AgendamentoDto[]>([]);
+  readonly total = signal(0);
+  readonly pagina = signal(1);
+  readonly tamanhoPagina = PAGINA_TAMANHO_PADRAO;
   readonly aprovados = signal<OrcamentoDto[]>([]);
   readonly carregando = signal(false);
   readonly salvando = signal(false);
@@ -127,6 +136,7 @@ export class AgendaPage implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.subs.add(
       this.filtroTexto$.pipe(debounceTime(300)).subscribe(() => {
+        this.pagina.set(1);
         this.busca$.next();
       }),
     );
@@ -145,6 +155,8 @@ export class AgendaPage implements OnInit, OnDestroy {
                 dataFim: intervalo.fim,
                 cliente: this.filtroCliente || undefined,
                 situacao: this.filtroSituacao || undefined,
+                page: this.pagina(),
+                limit: this.tamanhoPagina,
               })
               .pipe(
                 catchError((err) => {
@@ -155,10 +167,26 @@ export class AgendaPage implements OnInit, OnDestroy {
           }),
         )
         .subscribe((res) => {
-          this.carregando.set(false);
-          if (res) {
-            this.lista.set(res.agendamentos);
+          if (!res) {
+            this.carregando.set(false);
+            return;
           }
+          const paginaRecuada = resolverPaginaAposListagem(
+            this.pagina(),
+            res.agendamentos.length,
+            res,
+          );
+          if (paginaRecuada !== null) {
+            this.pagina.set(paginaRecuada);
+            this.carregar();
+            return;
+          }
+          if (res.total === 0) {
+            this.pagina.set(1);
+          }
+          this.lista.set(res.agendamentos);
+          this.total.set(res.total);
+          this.carregando.set(false);
         }),
     );
 
@@ -215,6 +243,11 @@ export class AgendaPage implements OnInit, OnDestroy {
     this.busca$.next();
   }
 
+  aplicarFiltros(): void {
+    this.pagina.set(1);
+    this.carregar();
+  }
+
   aoAlterarFiltroTexto(): void {
     this.filtroTexto$.next();
   }
@@ -229,6 +262,7 @@ export class AgendaPage implements OnInit, OnDestroy {
     this.diaSelecionado.set(null);
     this.filtroCliente = '';
     this.filtroSituacao = '';
+    this.pagina.set(1);
     this.carregar();
   }
 
@@ -236,6 +270,7 @@ export class AgendaPage implements OnInit, OnDestroy {
     const d = this.referencia();
     this.referencia.set(new Date(d.getFullYear(), d.getMonth() - 1, 1));
     this.diaSelecionado.set(null);
+    this.pagina.set(1);
     this.carregar();
   }
 
@@ -243,11 +278,18 @@ export class AgendaPage implements OnInit, OnDestroy {
     const d = this.referencia();
     this.referencia.set(new Date(d.getFullYear(), d.getMonth() + 1, 1));
     this.diaSelecionado.set(null);
+    this.pagina.set(1);
     this.carregar();
   }
 
   selecionarDia(dia: string): void {
     this.diaSelecionado.set(dia || null);
+    this.pagina.set(1);
+    this.carregar();
+  }
+
+  irParaPagina(pagina: number): void {
+    this.pagina.set(pagina);
     this.carregar();
   }
 
@@ -423,9 +465,17 @@ export class AgendaPage implements OnInit, OnDestroy {
   }
 
   private alinharCalendarioPara(dataIso: string): void {
+    const anterior = this.referencia();
     const data = new Date(dataIso);
+    const mudouMes =
+      !Number.isNaN(data.getTime()) &&
+      (anterior.getFullYear() !== data.getFullYear() ||
+        anterior.getMonth() !== data.getMonth());
     if (!Number.isNaN(data.getTime())) {
       this.referencia.set(new Date(data.getFullYear(), data.getMonth(), 1));
+    }
+    if (mudouMes || this.diaSelecionado() !== null) {
+      this.pagina.set(1);
     }
     this.diaSelecionado.set(null);
   }
@@ -473,6 +523,7 @@ export class AgendaPage implements OnInit, OnDestroy {
             this.dialogAberto.set(false);
             this.filtroCliente = '';
             this.filtroSituacao = '';
+            this.pagina.set(1);
             this.alinharCalendarioPara(criado.dataInicio);
             this.carregar();
             this.carregarAprovados();

@@ -62,6 +62,15 @@
         </article>
       }
     </div>
+
+    @if (total() > 0) {
+      <app-pagination
+        [totalItems]="total()"
+        [pageSize]="tamanhoPagina"
+        [page]="pagina()"
+        (pageChange)="irParaPagina($event)"
+      />
+    }
   }
 </section>
 
