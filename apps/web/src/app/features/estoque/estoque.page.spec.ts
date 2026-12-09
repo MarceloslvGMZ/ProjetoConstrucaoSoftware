@@ -1,5 +1,6 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { ProdutoDto, ProdutosApi } from '../produtos/produtos.api';
 import {
   EstoqueApi,
@@ -704,5 +705,150 @@ describe('EstoquePage', () => {
         limit: 10,
       }),
     );
+  });
+
+  it('deve ignorar resposta atrasada (next e error) de buscarSaldo da Saida apos trocar para Ajuste', () => {
+    const saldoSaida$ = new Subject<SaldoEstoqueDto>();
+    const saldoAjuste$ = new Subject<SaldoEstoqueDto>();
+    estoqueApiSpy.buscarSaldo.and.callFake((id: string) =>
+      id === 'prod-1' ? saldoSaida$.asObservable() : saldoAjuste$.asObservable(),
+    );
+
+    fixture.detectChanges();
+    component.abrir('saida');
+    component.formSaida.controls.produtoId.setValue('prod-1');
+
+    component.abrir('ajuste');
+    component.formAjuste.controls.produtoId.setValue('prod-pag-2');
+    saldoAjuste$.next(
+      criarSaldo({
+        produtoId: 'prod-pag-2',
+        unidadeMedida: 'm2',
+        lotes: [
+          {
+            lote: 'LOTE-AJ',
+            quantidadeAtual: 9,
+            atualizadoEm: '2026-12-01T00:00:00.000Z',
+          },
+        ],
+      }),
+    );
+
+    saldoSaida$.next(
+      criarSaldo({
+        produtoId: 'prod-1',
+        unidadeMedida: 'cx',
+        lotes: [
+          {
+            lote: 'LOTE-SAI',
+            quantidadeAtual: 4,
+            atualizadoEm: '2026-12-01T00:00:00.000Z',
+          },
+        ],
+      }),
+    );
+
+    expect(component.lotesProdutoSelecionado().map((l) => l.lote)).toEqual(['LOTE-AJ']);
+    expect(component.unidadeProdutoSelecionado()).toBe('m2');
+    expect(component.erroForm()).toBeNull();
+
+    const saldoSaidaErro$ = new Subject<SaldoEstoqueDto>();
+    estoqueApiSpy.buscarSaldo.and.callFake((id: string) =>
+      id === 'prod-1'
+        ? saldoSaidaErro$.asObservable()
+        : of(
+            criarSaldo({
+              produtoId: 'prod-pag-2',
+              unidadeMedida: 'm2',
+              lotes: [
+                {
+                  lote: 'LOTE-AJ',
+                  quantidadeAtual: 9,
+                  atualizadoEm: '2026-12-01T00:00:00.000Z',
+                },
+              ],
+            }),
+          ),
+    );
+
+    component.abrir('saida');
+    component.formSaida.controls.produtoId.setValue('prod-1');
+
+    component.abrir('ajuste');
+    component.formAjuste.controls.produtoId.setValue('prod-pag-2');
+
+    saldoSaidaErro$.error(
+      new HttpErrorResponse({
+        status: 500,
+        error: { message: 'Erro atrasado na saída' },
+      }),
+    );
+
+    expect(component.lotesProdutoSelecionado().map((l) => l.lote)).toEqual(['LOTE-AJ']);
+    expect(component.unidadeProdutoSelecionado()).toBe('m2');
+    expect(component.erroForm()).toBeNull();
+  });
+
+  it('deve preencher erro quando listarOpcoesProdutos falhar e tentar recarregar ao abrir modal com opcoes vazias', () => {
+    estoqueApiSpy.listarOpcoesProdutos.and.returnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { message: 'Falha ao carregar opções de produtos' },
+          }),
+      ),
+    );
+
+    fixture.detectChanges();
+
+    expect(component.erro()).toBe('Falha ao carregar opções de produtos');
+    expect(component.opcoesProdutos()).toEqual([]);
+
+    estoqueApiSpy.listarOpcoesProdutos.and.returnValue(
+      of([criarOpcaoProduto({ produtoId: 'prod-1', nome: 'Régua PVC Branco' })]),
+    );
+    component.abrir('saida');
+    expect(estoqueApiSpy.listarOpcoesProdutos).toHaveBeenCalledTimes(2);
+    expect(component.opcoesProdutos().length).toBe(1);
+  });
+
+  it('deve preservar selecao Sem lote ao alternar Acrescentar para Reduzir apos ajustarDeHistorico', () => {
+    estoqueApiSpy.buscarSaldo.and.returnValue(
+      of(
+        criarSaldo({
+          produtoId: 'prod-1',
+          quantidadeAtual: 15,
+          lotes: [
+            {
+              lote: 'LOTE-01',
+              quantidadeAtual: 10,
+              atualizadoEm: '2026-12-01T00:00:00.000Z',
+            },
+            {
+              lote: null,
+              quantidadeAtual: 5,
+              atualizadoEm: '2026-12-01T00:00:00.000Z',
+            },
+          ],
+        }),
+      ),
+    );
+
+    fixture.detectChanges();
+    component.ajustarDeHistorico(
+      criarMovimentacao({
+        id: 'mov-sem-lote',
+        produtoId: 'prod-1',
+        lote: null,
+      }),
+    );
+    fixture.detectChanges();
+
+    component.formAjuste.patchValue({ tipoAjuste: 'Reduzir' });
+    fixture.detectChanges();
+
+    expect(component.formAjuste.controls.lote.value).toBe('');
+    expect(component.saldoAjusteReducao()).toBe(5);
   });
 });

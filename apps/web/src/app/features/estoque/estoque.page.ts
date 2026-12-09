@@ -270,6 +270,7 @@ export class EstoquePage implements OnInit, OnDestroy {
   carregarOpcoesProdutos(): void {
     this.api.listarOpcoesProdutos().subscribe({
       next: (lista) => this.opcoesProdutos.set(lista),
+      error: (err) => this.erro.set(mensagemErroApi(err)),
     });
   }
 
@@ -380,6 +381,12 @@ export class EstoquePage implements OnInit, OnDestroy {
       this.ignorarMudancaForm = false;
     }
 
+    if (
+      (tipo === 'saida' || tipo === 'ajuste' || tipo === 'historico') &&
+      this.opcoesProdutos().length === 0
+    ) {
+      this.carregarOpcoesProdutos();
+    }
     if (tipo === 'entrada' || tipo === 'saida' || tipo === 'ajuste') {
       this.carregarLotesProduto(id, tipo);
     }
@@ -579,7 +586,7 @@ export class EstoquePage implements OnInit, OnDestroy {
     }
     this.api.buscarSaldo(produtoId).subscribe({
       next: (saldo) => {
-        if (this.produtoIdDoModo(modo) !== produtoId) {
+        if (this.dialog() !== modo || this.produtoIdDoModo(modo) !== produtoId) {
           return;
         }
         const lotes = (saldo.lotes ?? []).filter((l) => l.quantidadeAtual > 0);
@@ -600,6 +607,9 @@ export class EstoquePage implements OnInit, OnDestroy {
         }
       },
       error: (err) => {
+        if (this.dialog() !== modo || this.produtoIdDoModo(modo) !== produtoId) {
+          return;
+        }
         this.lotesProdutoSelecionado.set([]);
         this.erroForm.set(mensagemErroApi(err));
       },
@@ -646,7 +656,10 @@ export class EstoquePage implements OnInit, OnDestroy {
     }
     const lotes = this.lotesProdutoSelecionado();
     const lotePreferido =
-      atual && atual !== LOTE_NAO_SELECIONADO ? atual : undefined;
+      atual !== LOTE_NAO_SELECIONADO &&
+      (atual || (atual === '' && this.movimentacaoOrigemId() !== null))
+        ? atual
+        : undefined;
     this.formAjuste.controls.lote.setValue(
       this.resolverValorInicialLoteSelect(lotes, lotePreferido),
     );
