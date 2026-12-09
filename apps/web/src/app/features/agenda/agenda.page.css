@@ -1,16 +1,13 @@
-.agenda-grid {
-  display: grid;
-  grid-template-columns: minmax(14rem, 0.75fr) minmax(0, 1.4fr);
-  gap: 1rem;
-  align-items: start;
-}
-
-.week,
+.filters,
 .commits {
   padding: 1.1rem 1.2rem 1.25rem;
 }
 
-.week__head,
+.filters {
+  margin-bottom: 1rem;
+}
+
+.filters__head,
 .commits__head {
   display: flex;
   align-items: center;
@@ -19,24 +16,33 @@
   margin-bottom: 0.9rem;
 }
 
-.week__head h2,
+.filters__head h2,
 .commits__head h2 {
   margin: 0;
   font-size: 1.05rem;
   font-weight: 750;
 }
 
-.week__filters {
-  display: flex;
-  flex-direction: column;
+.filters__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
   gap: 0.75rem;
+  align-items: end;
 }
 
-.week__actions {
+.filters__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-weight: 600;
+  font-size: 0.85rem;
 }
 
 .mes-nav {
@@ -50,14 +56,6 @@
   min-width: 8rem;
   text-align: center;
   font-size: 0.9rem;
-}
-
-.dia-filtro {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
 }
 
 .commit-list {
@@ -172,8 +170,8 @@
 }
 
 @media (max-width: 980px) {
-  .agenda-grid {
-    grid-template-columns: 1fr;
+  .filters__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .commit-item {
@@ -187,6 +185,7 @@
 }
 
 @media (max-width: 640px) {
+  .filters__grid,
   .form-row {
     grid-template-columns: 1fr;
   }
