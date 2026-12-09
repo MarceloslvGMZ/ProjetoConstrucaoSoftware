@@ -6,7 +6,7 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { mensagemErroApi } from '../../core/auth/api-error';
-import { formatCurrency } from '../../core/format';
+import { formatCurrency, formatDate } from '../../core/format';
 import { PageHeader } from '../../layout/page-header/page-header';
 import { Alert } from '../../shared/ui/alert/alert';
 import { Button } from '../../shared/ui/button/button';
@@ -123,6 +123,14 @@ export class OrcamentoFormPage implements OnInit {
       this.form.controls.calculoMateriaisId.setValue(calculoId);
       this.onCalculoChange(calculoId, true);
     }
+  }
+
+  rotuloCalculo(c: CalculoDto): string {
+    const nome = c.nome?.trim();
+    if (nome) {
+      return `${nome} · ${c.tipoAcabamento} · ${c.areaTotalM2} m² · ${this.money(c.valorEstimadoTotal)}`;
+    }
+    return `${c.tipoAcabamento} · ${c.areaTotalM2} m² · ${this.money(c.valorEstimadoTotal)} · ${formatDate(c.dataCalculo)}`;
   }
 
   onCalculoChange(id: string, atualizarMaoDeObra = true): void {

@@ -30,6 +30,7 @@ export interface ItemCalculoDto {
 
 export interface CalculoDto {
   id: string;
+  nome: string | null;
   origem: string;
   tipoAcabamento: string;
   avisoAcabamento?: string | null;
@@ -70,6 +71,7 @@ export class CalculosApi {
     tipoAcabamento: string;
     margemPerdaPercentual: number;
     nomeAmbiente?: string;
+    nome?: string;
   }): Observable<CalculoDto> {
     return this.http.post<CalculoDto>(apiUrl('/calculos-materiais/manual'), body);
   }
@@ -78,6 +80,7 @@ export class CalculosApi {
     textoLivre: string;
     tipoAcabamento?: string;
     margemPerdaPercentual?: number;
+    nome?: string;
   }): Observable<CalculoDto> {
     return this.http.post<CalculoDto>(
       apiUrl('/calculos-materiais/ia/interpretar'),
@@ -87,7 +90,11 @@ export class CalculosApi {
 
   recalcular(
     id: string,
-    body: { tipoAcabamento?: string; margemPerdaPercentual?: number },
+    body: {
+      tipoAcabamento?: string;
+      margemPerdaPercentual?: number;
+      nome?: string;
+    },
   ): Observable<CalculoDto> {
     return this.http.patch<CalculoDto>(
       apiUrl(`/calculos-materiais/${id}/recalcular`),

@@ -31,6 +31,22 @@
 
       @if (modo() === 'manual') {
         <form class="form" [formGroup]="formManual" (ngSubmit)="calcularManual()">
+          <app-form-field
+            label="Nome do cálculo (opcional)"
+            forId="nomeManual"
+            [error]="
+              formManual.controls.nome.hasError('maxlength')
+                ? 'Máximo de 120 caracteres.'
+                : undefined
+            "
+          >
+            <input
+              id="nomeManual"
+              formControlName="nome"
+              maxlength="120"
+              placeholder="Ex.: Casa João - Sala e Cozinha"
+            />
+          </app-form-field>
           <h3 class="step-title">1. Dimensões do ambiente</h3>
           <div class="grid-2">
             <app-form-field label="Largura (m)" forId="largura">
@@ -76,6 +92,22 @@
         </form>
       } @else {
         <form class="form" [formGroup]="formTexto" (ngSubmit)="interpretar()">
+          <app-form-field
+            label="Nome do cálculo (opcional)"
+            forId="nomeTexto"
+            [error]="
+              formTexto.controls.nome.hasError('maxlength')
+                ? 'Máximo de 120 caracteres.'
+                : undefined
+            "
+          >
+            <input
+              id="nomeTexto"
+              formControlName="nome"
+              maxlength="120"
+              placeholder="Ex.: Casa João - Sala e Cozinha"
+            />
+          </app-form-field>
           <h3 class="step-title">1. Descreva os ambientes</h3>
           <app-form-field
             label="Medidas em texto livre"
@@ -118,6 +150,9 @@
       <p class="estimate__eyebrow">Estimativa inteligente</p>
       <h2 class="estimate__title">Lista de materiais</h2>
       @if (resultado(); as r) {
+        @if (r.nome) {
+          <p class="estimate__name">{{ r.nome }}</p>
+        }
         <p class="estimate__sub">
           Baseada nas medidas informadas e margem de {{ r.margemPerdaPercentual }}%
         </p>
