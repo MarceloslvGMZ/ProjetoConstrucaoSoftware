@@ -38,6 +38,27 @@ export class MovimentacaoEstoqueEntity {
   @Column({ name: 'saldo_posterior', type: 'decimal', precision: 12, scale: 3 })
   saldoPosterior!: string;
 
+  @Column({ type: 'varchar', length: 60, nullable: true })
+  lote!: string | null;
+
+  @Column({
+    name: 'saldo_lote_anterior',
+    type: 'decimal',
+    precision: 12,
+    scale: 3,
+    nullable: true,
+  })
+  saldoLoteAnterior!: string | null;
+
+  @Column({
+    name: 'saldo_lote_posterior',
+    type: 'decimal',
+    precision: 12,
+    scale: 3,
+    nullable: true,
+  })
+  saldoLotePosterior!: string | null;
+
   @Column({ type: 'timestamp' })
   data!: Date;
 

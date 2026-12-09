@@ -2,12 +2,29 @@
  * Doubles em memória só para unit tests (sem TypeORM / sem banco).
  * Produção usa os repositories TypeORM em src/repositories.
  */
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Optional,
+} from '@nestjs/common';
 import { AgendamentoFiltroDto } from '../../src/models/agenda/agendamento-filtro.dto';
 import { Agendamento } from '../../src/models/agenda/agendamento.model';
 import { CalculoMateriais } from '../../src/models/calculo-materiais/calculo-materiais.model';
+import { normalizarPaginacao } from '../../src/models/common/paginacao-query.dto';
+import {
+  OpcaoProdutoEstoqueDto,
+  SaldoEstoqueResponseDto,
+} from '../../src/models/estoque/estoque-response.dto';
 import {
   ItemEstoque,
+  ItemEstoqueLote,
   MovimentacaoEstoque,
+  StatusNivelEstoque,
+  arredondarQuantidade,
+  criarErroSaldoInsuficienteLote,
+  normalizarChaveLote,
+  ordenarLotesEstoque,
 } from '../../src/models/estoque/estoque.model';
 import { HistoricoMovimentacaoFiltroDto } from '../../src/models/estoque/historico-movimentacao-filtro.dto';
 import { OrcamentoFiltroDto } from '../../src/models/orcamento/orcamento-filtro.dto';
@@ -16,8 +33,16 @@ import { ProdutoFiltroDto } from '../../src/models/produto/produto-filtro.dto';
 import {
   Produto,
   ProdutoAuditLog,
+  SituacaoProduto,
 } from '../../src/models/produto/produto.model';
+import { UsuarioFiltroDto } from '../../src/models/usuario/usuario-filtro.dto';
 import { Usuario } from '../../src/models/usuario/usuario.model';
+import type {
+  ConsultarEstoquePaginadoFiltros,
+  ConsultarEstoquePaginadoResultado,
+  ExecutarMovimentacaoAtomicaParams,
+} from '../../src/repositories/estoque.repository';
+import { ProdutoRepository } from '../../src/repositories/produto.repository';
 
 export class FakeUsuarioRepository {
   private readonly usuarios: Usuario[] = [];
@@ -59,6 +84,21 @@ export class FakeUsuarioRepository {
     );
   }
 
+  async searchPaginado(
+    filtros?: UsuarioFiltroDto,
+  ): Promise<{ itens: Usuario[]; total: number }> {
+    const { limit, skip } = normalizarPaginacao(filtros);
+    const filtrados = await this.search(filtros?.filtro);
+    const ordenados = [...filtrados].sort((a, b) => {
+      const cmp = a.nome.localeCompare(b.nome, 'pt-BR');
+      return cmp !== 0 ? cmp : a.id.localeCompare(b.id);
+    });
+    return {
+      itens: ordenados.slice(skip, skip + limit),
+      total: ordenados.length,
+    };
+  }
+
   update(usuario: Usuario): Promise<Usuario> {
     const i = this.usuarios.findIndex((u) => u.id === usuario.id);
     if (i === -1) {
@@ -80,6 +120,10 @@ export class FakeProdutoRepository {
 
   findAll(): Promise<Produto[]> {
     return Promise.resolve([...this.produtos]);
+  }
+
+  count(): Promise<number> {
+    return Promise.resolve(this.produtos.length);
   }
 
   findById(id: string): Promise<Produto | undefined> {
@@ -121,6 +165,21 @@ export class FakeProdutoRepository {
     );
   }
 
+  async searchPaginado(
+    filtros?: ProdutoFiltroDto,
+  ): Promise<{ itens: Produto[]; total: number }> {
+    const { limit, skip } = normalizarPaginacao(filtros);
+    const filtrados = await this.search(filtros);
+    const ordenados = [...filtrados].sort((a, b) => {
+      const cmp = a.nome.localeCompare(b.nome, 'pt-BR');
+      return cmp !== 0 ? cmp : a.id.localeCompare(b.id);
+    });
+    return {
+      itens: ordenados.slice(skip, skip + limit),
+      total: ordenados.length,
+    };
+  }
+
   update(produto: Produto): Promise<Produto> {
     const i = this.produtos.findIndex((p) => p.id === produto.id);
     if (i === -1) {
@@ -148,10 +207,18 @@ export class FakeProdutoRepository {
   }
 }
 
+@Injectable()
 export class FakeEstoqueRepository {
   private readonly saldos = new Map<string, ItemEstoque>();
+  private readonly lotes = new Map<string, Map<string, ItemEstoqueLote>>();
   private readonly movimentacoes: MovimentacaoEstoque[] = [];
   private sequencial = 0;
+
+  constructor(
+    @Optional()
+    @Inject(ProdutoRepository)
+    private readonly fakeProdutoRepo?: FakeProdutoRepository,
+  ) {}
 
   proximoCodigoMovimentacao(): Promise<string> {
     this.sequencial += 1;
@@ -177,6 +244,220 @@ export class FakeEstoqueRepository {
     return Promise.resolve(this.saldos.get(produtoId));
   }
 
+  obterSaldoLote(produtoId: string, chaveLote: string): Promise<number> {
+    const lotesProduto = this.lotes.get(produtoId);
+    const loteEncontrado = lotesProduto?.get(chaveLote);
+    if (loteEncontrado) {
+      return Promise.resolve(loteEncontrado.quantidadeAtual);
+    }
+
+    if (chaveLote === '' && (!lotesProduto || lotesProduto.size === 0)) {
+      return Promise.resolve(this.saldos.get(produtoId)?.quantidadeAtual ?? 0);
+    }
+
+    return Promise.resolve(0);
+  }
+
+  listarLotesPorProdutoIds(
+    produtoIds: string[],
+  ): Promise<Map<string, ItemEstoqueLote[]>> {
+    const resultado = new Map<string, ItemEstoqueLote[]>();
+    for (const produtoId of produtoIds) {
+      const lotesProduto = this.lotes.get(produtoId);
+      if (!lotesProduto) continue;
+      const positivos = [...lotesProduto.values()]
+        .filter((l) => l.quantidadeAtual > 0)
+        .sort(ordenarLotesEstoque);
+      if (positivos.length > 0) {
+        resultado.set(produtoId, positivos);
+      }
+    }
+    return Promise.resolve(resultado);
+  }
+
+  async executarMovimentacaoAtomica(
+    params: ExecutarMovimentacaoAtomicaParams,
+  ): Promise<MovimentacaoEstoque> {
+    const itemEstoque = await this.inicializarSaldo(
+      params.produto.id,
+      params.criadoEm,
+    );
+    const saldoAnterior = itemEstoque.quantidadeAtual;
+
+    let lotesProduto = this.lotes.get(params.produto.id);
+    if (!lotesProduto) {
+      lotesProduto = new Map<string, ItemEstoqueLote>();
+      this.lotes.set(params.produto.id, lotesProduto);
+    }
+
+    if (lotesProduto.size === 0 && saldoAnterior > 0) {
+      lotesProduto.set(
+        '',
+        new ItemEstoqueLote({
+          produtoId: params.produto.id,
+          lote: null,
+          quantidadeAtual: saldoAnterior,
+          atualizadoEm: itemEstoque.atualizadoEm,
+        }),
+      );
+    }
+
+    const chaveLote = normalizarChaveLote(params.lote);
+    const loteAtual = lotesProduto.get(chaveLote);
+    const saldoLoteAnterior = loteAtual ? loteAtual.quantidadeAtual : 0;
+    const saldoLotePosterior = arredondarQuantidade(
+      saldoLoteAnterior + params.delta,
+    );
+
+    if (saldoLotePosterior < 0) {
+      throw new BadRequestException(
+        criarErroSaldoInsuficienteLote({
+          tipo: params.tipo,
+          quantidade: params.quantidade,
+          saldoDisponivel: saldoLoteAnterior,
+          unidadeMedida: params.produto.unidadeMedida,
+          lote: params.lote,
+        }),
+      );
+    }
+
+    const saldoPosterior = arredondarQuantidade(saldoAnterior + params.delta);
+
+    lotesProduto.set(
+      chaveLote,
+      new ItemEstoqueLote({
+        produtoId: params.produto.id,
+        lote: params.lote,
+        quantidadeAtual: saldoLotePosterior,
+        atualizadoEm: params.criadoEm,
+      }),
+    );
+
+    await this.atualizarSaldo(
+      params.produto.id,
+      saldoPosterior,
+      params.criadoEm,
+    );
+
+    const codigo = await this.proximoCodigoMovimentacao();
+    const movimentacao = new MovimentacaoEstoque({
+      id: params.id,
+      codigo,
+      produtoId: params.produto.id,
+      produtoCodigo: params.produto.codigo,
+      produtoNome: params.produto.nome,
+      unidadeMedida: params.produto.unidadeMedida,
+      tipo: params.tipo,
+      motivo: params.motivo,
+      tipoAjuste: params.tipoAjuste,
+      quantidade: params.quantidade,
+      saldoAnterior,
+      saldoPosterior,
+      lote: params.lote,
+      saldoLoteAnterior,
+      saldoLotePosterior,
+      data: params.data,
+      usuarioResponsavelId: params.usuarioResponsavelId,
+      usuarioResponsavelNome: params.usuarioResponsavelNome,
+      observacao: params.observacao,
+      justificativa: params.justificativa,
+      movimentacaoOrigemId: params.movimentacaoOrigemId,
+      criadoEm: params.criadoEm,
+    });
+
+    return this.registrarMovimentacao(movimentacao);
+  }
+
+  async consultarEstoquePaginado(
+    filtros: ConsultarEstoquePaginadoFiltros,
+  ): Promise<ConsultarEstoquePaginadoResultado> {
+    const { limit, skip } = normalizarPaginacao({
+      page: filtros.page,
+      limit: filtros.limit,
+    });
+    const todosProdutos = (await this.fakeProdutoRepo?.findAll()) ?? [];
+
+    const ordenados = [...todosProdutos].sort((a, b) => {
+      const cmp = a.nome.localeCompare(b.nome, 'pt-BR');
+      return cmp !== 0 ? cmp : a.id.localeCompare(b.id);
+    });
+
+    let totalEstoqueBaixo = 0;
+    for (const p of ordenados) {
+      const qtd = this.saldos.get(p.id)?.quantidadeAtual ?? 0;
+      const status = SaldoEstoqueResponseDto.calcularStatusEstoque(
+        qtd,
+        p.limiteMinimoEstoque,
+      );
+      if (
+        p.situacao === SituacaoProduto.ATIVO &&
+        status !== StatusNivelEstoque.EM_ESTOQUE
+      ) {
+        totalEstoqueBaixo += 1;
+      }
+    }
+
+    const termo = filtros.termo?.trim().toLowerCase();
+    const filtrados = ordenados.filter((p) => {
+      if (
+        termo &&
+        !p.nome.toLowerCase().includes(termo) &&
+        !p.codigo.toLowerCase().includes(termo)
+      ) {
+        return false;
+      }
+      if (filtros.apenasEstoqueBaixo) {
+        const qtd = this.saldos.get(p.id)?.quantidadeAtual ?? 0;
+        const status = SaldoEstoqueResponseDto.calcularStatusEstoque(
+          qtd,
+          p.limiteMinimoEstoque,
+        );
+        if (status === StatusNivelEstoque.EM_ESTOQUE) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    const paginaProdutos = filtrados.slice(skip, skip + limit);
+    const lotesMap = await this.listarLotesPorProdutoIds(
+      paginaProdutos.map((p) => p.id),
+    );
+
+    const itens = paginaProdutos.map((p) =>
+      SaldoEstoqueResponseDto.fromModel(
+        p,
+        this.saldos.get(p.id),
+        lotesMap.get(p.id) ?? [],
+      ),
+    );
+
+    return {
+      itens,
+      total: filtrados.length,
+      totalEstoqueBaixo,
+    };
+  }
+
+  async listarOpcoesProdutos(): Promise<OpcaoProdutoEstoqueDto[]> {
+    const todosProdutos = (await this.fakeProdutoRepo?.findAll()) ?? [];
+    const ordenados = [...todosProdutos].sort((a, b) => {
+      const cmp = a.nome.localeCompare(b.nome, 'pt-BR');
+      return cmp !== 0 ? cmp : a.id.localeCompare(b.id);
+    });
+
+    return ordenados.map((p) => {
+      const dto = new OpcaoProdutoEstoqueDto();
+      dto.produtoId = p.id;
+      dto.codigo = p.codigo;
+      dto.nome = p.nome;
+      dto.unidadeMedida = p.unidadeMedida;
+      dto.situacao = p.situacao;
+      dto.quantidadeAtual = this.saldos.get(p.id)?.quantidadeAtual ?? 0;
+      return dto;
+    });
+  }
+
   atualizarSaldo(
     produtoId: string,
     novaQuantidade: number,
@@ -192,6 +473,7 @@ export class FakeEstoqueRepository {
   }
 
   removerSaldoProduto(produtoId: string): Promise<void> {
+    this.lotes.delete(produtoId);
     this.saldos.delete(produtoId);
     return Promise.resolve();
   }
@@ -216,6 +498,7 @@ export class FakeEstoqueRepository {
   listarMovimentacoes(
     filtros?: HistoricoMovimentacaoFiltroDto,
   ): Promise<MovimentacaoEstoque[]> {
+    const loteFiltro = filtros?.lote?.trim().toLowerCase();
     const filtradas = this.movimentacoes.filter((mov) => {
       if (filtros?.produtoId && mov.produtoId !== filtros.produtoId)
         return false;
@@ -229,6 +512,9 @@ export class FakeEstoqueRepository {
         }
       }
       if (filtros?.tipo && mov.tipo !== filtros.tipo) return false;
+      if (loteFiltro && !(mov.lote ?? '').toLowerCase().includes(loteFiltro)) {
+        return false;
+      }
       if (filtros?.periodoInicial) {
         const d = new Date(filtros.periodoInicial);
         if (!isNaN(d.getTime()) && mov.data < d) return false;
@@ -244,9 +530,22 @@ export class FakeEstoqueRepository {
     });
     filtradas.sort((a, b) => {
       const diff = b.data.getTime() - a.data.getTime();
-      return diff !== 0 ? diff : b.criadoEm.getTime() - a.criadoEm.getTime();
+      if (diff !== 0) return diff;
+      const diffCriado = b.criadoEm.getTime() - a.criadoEm.getTime();
+      return diffCriado !== 0 ? diffCriado : b.id.localeCompare(a.id);
     });
     return Promise.resolve(filtradas);
+  }
+
+  async listarMovimentacoesPaginado(
+    filtros?: HistoricoMovimentacaoFiltroDto,
+  ): Promise<{ itens: MovimentacaoEstoque[]; total: number }> {
+    const { limit, skip } = normalizarPaginacao(filtros);
+    const ordenadas = await this.listarMovimentacoes(filtros);
+    return {
+      itens: ordenadas.slice(skip, skip + limit),
+      total: ordenadas.length,
+    };
   }
 }
 
@@ -339,6 +638,21 @@ export class FakeOrcamentoRepository {
     );
   }
 
+  async searchPaginado(
+    filtros?: OrcamentoFiltroDto,
+  ): Promise<{ itens: Orcamento[]; total: number }> {
+    const { limit, skip } = normalizarPaginacao(filtros);
+    const filtrados = await this.search(filtros);
+    const ordenados = [...filtrados].sort((a, b) => {
+      const diff = b.numero - a.numero;
+      return diff !== 0 ? diff : b.id.localeCompare(a.id);
+    });
+    return {
+      itens: ordenados.slice(skip, skip + limit),
+      total: ordenados.length,
+    };
+  }
+
   update(orcamento: Orcamento): Promise<Orcamento> {
     const i = this.orcamentos.findIndex((o) => o.id === orcamento.id);
     if (i === -1) {
@@ -409,6 +723,21 @@ export class FakeAgendamentoRepository {
         return true;
       }),
     );
+  }
+
+  async searchPaginado(
+    filtros?: AgendamentoFiltroDto,
+  ): Promise<{ itens: Agendamento[]; total: number }> {
+    const { limit, skip } = normalizarPaginacao(filtros);
+    const filtrados = await this.search(filtros);
+    const ordenados = [...filtrados].sort((a, b) => {
+      const diff = a.dataInicio.getTime() - b.dataInicio.getTime();
+      return diff !== 0 ? diff : a.id.localeCompare(b.id);
+    });
+    return {
+      itens: ordenados.slice(skip, skip + limit),
+      total: ordenados.length,
+    };
   }
 
   update(agendamento: Agendamento): Promise<Agendamento> {

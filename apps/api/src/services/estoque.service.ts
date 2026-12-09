@@ -6,13 +6,22 @@ import {
 import { randomUUID } from 'crypto';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import {
+  PaginacaoMeta,
+  calcularPaginacao,
+  normalizarPaginacao,
+} from '../models/common/paginacao-query.dto';
+import { EstoqueFiltroDto } from '../models/estoque/estoque-filtro.dto';
+import {
   MovimentacaoEstoqueResponseDto,
+  OpcaoProdutoEstoqueDto,
   SaldoEstoqueResponseDto,
 } from '../models/estoque/estoque-response.dto';
 import {
   MovimentacaoEstoque,
   TipoAjusteEstoque,
   TipoMovimentacaoEstoque,
+  criarErroSaldoInsuficienteLote,
+  normalizarChaveLote,
 } from '../models/estoque/estoque.model';
 import { HistoricoMovimentacaoFiltroDto } from '../models/estoque/historico-movimentacao-filtro.dto';
 import { RegistrarAjusteEstoqueDto } from '../models/estoque/registrar-ajuste.dto';
@@ -25,7 +34,7 @@ import { ProdutoRepository } from '../repositories/produto.repository';
 /**
  * Camada de negócio do Caso de Uso 04 – Manter Estoque.
  * Mantém atualizada a quantidade disponível de cada produto exclusivamente por meio
- * de movimentações de entrada, saída e ajuste, garantindo saldo não negativo e rastreabilidade total.
+ * de movimentações de entrada, saída e ajuste, garantindo saldo não negativo por lote e rastreabilidade total.
  */
 @Injectable()
 export class EstoqueService {
@@ -36,52 +45,43 @@ export class EstoqueService {
 
   /**
    * UC01 – Consultar estoque:
-   * Lista os produtos cadastrados com suas quantidades atuais disponíveis, unidades de medida
-   * e status de nível de estoque (Em estoque, Estoque baixo, Sem estoque), além do contador
-   * de produtos que precisam de atenção para o banner de alerta da UI.
+   * Lista os produtos cadastrados de forma paginada com seus saldos totais, detalhamento por lote,
+   * limite mínimo configurado e status de nível de estoque, além da contagem global totalEstoqueBaixo.
    */
   async consultarEstoque(
-    buscaNome?: string,
+    filtrosOuNome?: EstoqueFiltroDto | string,
     apenasEstoqueBaixo = false,
-  ): Promise<{
-    total: number;
-    totalEstoqueBaixo: number;
-    mensagem?: string;
-    itens: SaldoEstoqueResponseDto[];
-  }> {
-    const todosProdutos = await this.produtoRepository.findAll();
-
-    const todosItens = await Promise.all(
-      todosProdutos.map(async (produto) => {
-        const estoque = await this.estoqueRepository.obterSaldoPorProdutoId(
-          produto.id,
-        );
-        return SaldoEstoqueResponseDto.fromModel(produto, estoque);
-      }),
-    );
-
-    const totalEstoqueBaixo = todosItens.filter(
-      (item) =>
-        item.situacao === SituacaoProduto.ATIVO && item.abaixoNivelRecomendado,
-    ).length;
-
-    const termo = buscaNome?.trim().toLowerCase();
-    let filtrados = termo
-      ? todosItens.filter(
-          (item) =>
-            item.nome.toLowerCase().includes(termo) ||
-            item.codigo.toLowerCase().includes(termo),
-        )
-      : todosItens;
-
-    if (apenasEstoqueBaixo) {
-      filtrados = filtrados.filter((item) => item.abaixoNivelRecomendado);
+  ): Promise<
+    PaginacaoMeta & {
+      totalEstoqueBaixo: number;
+      mensagem?: string;
+      itens: SaldoEstoqueResponseDto[];
     }
+  > {
+    const filtrosObj =
+      typeof filtrosOuNome === 'string' ? undefined : filtrosOuNome;
+    const termo =
+      typeof filtrosOuNome === 'string'
+        ? filtrosOuNome
+        : (filtrosObj?.nome ?? filtrosObj?.busca);
+    const somenteBaixo =
+      filtrosObj?.estoqueBaixo !== undefined
+        ? filtrosObj.estoqueBaixo === 'true' || filtrosObj.estoqueBaixo === '1'
+        : apenasEstoqueBaixo;
+    const { page, limit } = normalizarPaginacao(filtrosObj);
 
-    if (filtrados.length === 0) {
+    const { itens, total, totalEstoqueBaixo } =
+      await this.estoqueRepository.consultarEstoquePaginado({
+        termo,
+        apenasEstoqueBaixo: somenteBaixo,
+        page,
+        limit,
+      });
+
+    if (total === 0) {
       // UC01 FA1: Nenhum produto encontrado
       return {
-        total: 0,
+        ...calcularPaginacao(0, page, limit),
         totalEstoqueBaixo,
         mensagem: 'Nenhum produto encontrado',
         itens: [],
@@ -89,28 +89,41 @@ export class EstoqueService {
     }
 
     return {
-      total: filtrados.length,
+      ...calcularPaginacao(total, page, limit),
       totalEstoqueBaixo,
-      itens: filtrados,
+      itens,
     };
   }
 
   /**
-   * Consulta o saldo disponível atual de um produto específico (apoio ao UC01 e UC03 Passo 9).
+   * Lista todos os produtos (ativos e inativos) com saldo consolidado para popular seletores dos modais.
+   */
+  async listarOpcoesProdutos(): Promise<OpcaoProdutoEstoqueDto[]> {
+    return this.estoqueRepository.listarOpcoesProdutos();
+  }
+
+  /**
+   * Consulta o saldo disponível atual e os lotes de um produto específico (apoio ao UC01 e UC03).
    */
   async consultarSaldoProduto(
     produtoId: string,
   ): Promise<SaldoEstoqueResponseDto> {
     const produto = await this.obterProdutoOuFalhar(produtoId);
-    const estoque =
-      await this.estoqueRepository.obterSaldoPorProdutoId(produtoId);
-    return SaldoEstoqueResponseDto.fromModel(produto, estoque);
+    const [estoque, lotesMap] = await Promise.all([
+      this.estoqueRepository.obterSaldoPorProdutoId(produtoId),
+      this.estoqueRepository.listarLotesPorProdutoIds([produtoId]),
+    ]);
+    return SaldoEstoqueResponseDto.fromModel(
+      produto,
+      estoque,
+      lotesMap.get(produtoId) ?? [],
+    );
   }
 
   /**
    * UC02 – Registrar entrada:
    * Registra entrada de produtos (Reposição ou Compra) para produtos ativos,
-   * somando automaticamente a quantidade ao saldo disponível.
+   * somando atomicamente a quantidade ao saldo do lote e ao saldo consolidado.
    */
   async registrarEntrada(
     dto: RegistrarEntradaEstoqueDto,
@@ -129,55 +142,38 @@ export class EstoqueService {
       });
     }
 
+    const chaveLote = normalizarChaveLote(dto.lote);
+    const lote = chaveLote || null;
     const dataMovimentacao = this.interpretarDataMovimentacao(dto.data);
     const agora = new Date();
 
-    const itemEstoque =
-      (await this.estoqueRepository.obterSaldoPorProdutoId(produto.id)) ??
-      (await this.estoqueRepository.inicializarSaldo(produto.id, agora));
-
-    const saldoAnterior = itemEstoque.quantidadeAtual;
-    const saldoPosterior = saldoAnterior + dto.quantidade;
-    const codigo = await this.estoqueRepository.proximoCodigoMovimentacao();
-
-    // UC02 R5 / R6: Grava movimentação e atualiza saldo atomicamente
-    const movimentacao = new MovimentacaoEstoque({
-      id: randomUUID(),
-      codigo,
-      produtoId: produto.id,
-      produtoCodigo: produto.codigo,
-      produtoNome: produto.nome,
-      unidadeMedida: produto.unidadeMedida,
-      tipo: TipoMovimentacaoEstoque.ENTRADA,
-      motivo: dto.motivo,
-      tipoAjuste: null,
-      quantidade: dto.quantidade,
-      saldoAnterior,
-      saldoPosterior,
-      data: dataMovimentacao,
-      usuarioResponsavelId: usuario.id,
-      usuarioResponsavelNome: usuario.nome,
-      observacao: dto.observacao?.trim() || null,
-      justificativa: null,
-      movimentacaoOrigemId: null,
-      criadoEm: agora,
-    });
-
-    await this.estoqueRepository.atualizarSaldo(
-      produto.id,
-      saldoPosterior,
-      agora,
+    const registrada = await this.estoqueRepository.executarMovimentacaoAtomica(
+      {
+        id: randomUUID(),
+        produto,
+        tipo: TipoMovimentacaoEstoque.ENTRADA,
+        motivo: dto.motivo,
+        tipoAjuste: null,
+        quantidade: dto.quantidade,
+        delta: dto.quantidade,
+        lote,
+        data: dataMovimentacao,
+        usuarioResponsavelId: usuario.id,
+        usuarioResponsavelNome: usuario.nome,
+        observacao: dto.observacao?.trim() || null,
+        justificativa: null,
+        movimentacaoOrigemId: null,
+        criadoEm: agora,
+      },
     );
-    const registrada =
-      await this.estoqueRepository.registrarMovimentacao(movimentacao);
 
     return MovimentacaoEstoqueResponseDto.fromModel(registrada);
   }
 
   /**
    * UC03 – Registrar saída:
-   * Registra saída de produtos (Uso ou Consumo), reduzindo a quantidade disponível
-   * e impedindo que o saldo em estoque fique negativo.
+   * Registra saída de produtos (Uso ou Consumo) de um lote específico (ou saldo sem lote),
+   * impedindo que o saldo do lote fique negativo.
    */
   async registrarSaida(
     dto: RegistrarSaidaEstoqueDto,
@@ -186,56 +182,49 @@ export class EstoqueService {
     this.validarQuantidadePositiva(dto.quantidade);
 
     const produto = await this.obterProdutoOuFalhar(dto.produtoId);
+    const chaveLote = normalizarChaveLote(dto.lote);
+    const lote = chaveLote || null;
+
+    const saldoLoteDisponivel = await this.estoqueRepository.obterSaldoLote(
+      produto.id,
+      chaveLote,
+    );
+
+    // UC03 R4 / FA3: Não permitir saídas com quantidade superior ao saldo disponível no lote
+    if (dto.quantidade > saldoLoteDisponivel) {
+      throw new BadRequestException(
+        criarErroSaldoInsuficienteLote({
+          tipo: TipoMovimentacaoEstoque.SAIDA,
+          quantidade: dto.quantidade,
+          saldoDisponivel: saldoLoteDisponivel,
+          unidadeMedida: produto.unidadeMedida,
+          lote,
+        }),
+      );
+    }
+
     const dataMovimentacao = this.interpretarDataMovimentacao(dto.data);
     const agora = new Date();
 
-    const itemEstoque =
-      (await this.estoqueRepository.obterSaldoPorProdutoId(produto.id)) ??
-      (await this.estoqueRepository.inicializarSaldo(produto.id, agora));
-
-    const saldoAnterior = itemEstoque.quantidadeAtual;
-
-    // UC03 R4 / FA3: Não permitir saídas com quantidade superior ao saldo disponível
-    if (dto.quantidade > saldoAnterior) {
-      throw new BadRequestException({
-        campo: 'quantidade',
-        motivo: `Saída não permitida: a quantidade informada (${dto.quantidade}) é superior ao saldo disponível (${saldoAnterior} ${produto.unidadeMedida})`,
-        saldoDisponivel: saldoAnterior,
-      });
-    }
-
-    const saldoPosterior = saldoAnterior - dto.quantidade;
-    const codigo = await this.estoqueRepository.proximoCodigoMovimentacao();
-
-    const movimentacao = new MovimentacaoEstoque({
-      id: randomUUID(),
-      codigo,
-      produtoId: produto.id,
-      produtoCodigo: produto.codigo,
-      produtoNome: produto.nome,
-      unidadeMedida: produto.unidadeMedida,
-      tipo: TipoMovimentacaoEstoque.SAIDA,
-      motivo: dto.motivo,
-      tipoAjuste: null,
-      quantidade: dto.quantidade,
-      saldoAnterior,
-      saldoPosterior,
-      data: dataMovimentacao,
-      usuarioResponsavelId: usuario.id,
-      usuarioResponsavelNome: usuario.nome,
-      observacao: dto.observacao?.trim() || null,
-      justificativa: null,
-      movimentacaoOrigemId: null,
-      criadoEm: agora,
-    });
-
-    await this.estoqueRepository.atualizarSaldo(
-      produto.id,
-      saldoPosterior,
-      agora,
+    const registrada = await this.estoqueRepository.executarMovimentacaoAtomica(
+      {
+        id: randomUUID(),
+        produto,
+        tipo: TipoMovimentacaoEstoque.SAIDA,
+        motivo: dto.motivo,
+        tipoAjuste: null,
+        quantidade: dto.quantidade,
+        delta: -dto.quantidade,
+        lote,
+        data: dataMovimentacao,
+        usuarioResponsavelId: usuario.id,
+        usuarioResponsavelNome: usuario.nome,
+        observacao: dto.observacao?.trim() || null,
+        justificativa: null,
+        movimentacaoOrigemId: null,
+        criadoEm: agora,
+      },
     );
-    const registrada =
-      await this.estoqueRepository.registrarMovimentacao(movimentacao);
 
     return MovimentacaoEstoqueResponseDto.fromModel(registrada);
   }
@@ -243,7 +232,7 @@ export class EstoqueService {
   /**
    * UC04 – Registrar ajuste:
    * Corrige divergências por meio de nova movimentação de ajuste com justificativa obrigatória,
-   * preservando as movimentações anteriores e impedindo saldo negativo.
+   * herdando o lote da movimentação de origem quando omitido e impedindo saldo negativo no lote.
    */
   async registrarAjuste(
     dto: RegistrarAjusteEstoqueDto,
@@ -263,8 +252,9 @@ export class EstoqueService {
     const produto = await this.obterProdutoOuFalhar(dto.produtoId);
 
     // UC04 FA4 / R5: Validar vínculo opcional com movimentação de origem
+    let origem: MovimentacaoEstoque | undefined;
     if (dto.movimentacaoOrigemId) {
-      const origem = await this.estoqueRepository.findMovimentacaoById(
+      origem = await this.estoqueRepository.findMovimentacaoById(
         dto.movimentacaoOrigemId,
       );
       if (!origem) {
@@ -281,90 +271,86 @@ export class EstoqueService {
       }
     }
 
+    const loteBruto = dto.lote !== undefined ? dto.lote : origem?.lote;
+    const chaveLote = normalizarChaveLote(loteBruto);
+    const lote = chaveLote || null;
+
+    // UC04 R4 / FA3: Uma redução superior ao saldo disponível no lote não deve ser permitida
+    if (dto.tipoAjuste === TipoAjusteEstoque.REDUZIR) {
+      const saldoLoteDisponivel = await this.estoqueRepository.obterSaldoLote(
+        produto.id,
+        chaveLote,
+      );
+      if (dto.quantidade > saldoLoteDisponivel) {
+        throw new BadRequestException(
+          criarErroSaldoInsuficienteLote({
+            tipo: TipoMovimentacaoEstoque.AJUSTE,
+            quantidade: dto.quantidade,
+            saldoDisponivel: saldoLoteDisponivel,
+            unidadeMedida: produto.unidadeMedida,
+            lote,
+          }),
+        );
+      }
+    }
+
+    const delta =
+      dto.tipoAjuste === TipoAjusteEstoque.ACRESCENTAR
+        ? dto.quantidade
+        : -dto.quantidade;
     const dataMovimentacao = this.interpretarDataMovimentacao(dto.data);
     const agora = new Date();
 
-    const itemEstoque =
-      (await this.estoqueRepository.obterSaldoPorProdutoId(produto.id)) ??
-      (await this.estoqueRepository.inicializarSaldo(produto.id, agora));
-
-    const saldoAnterior = itemEstoque.quantidadeAtual;
-
-    // UC04 R4 / FA3: Uma redução superior ao saldo disponível não deve ser permitida
-    if (
-      dto.tipoAjuste === TipoAjusteEstoque.REDUZIR &&
-      dto.quantidade > saldoAnterior
-    ) {
-      throw new BadRequestException({
-        campo: 'quantidade',
-        motivo: `Ajuste não permitido: a redução informada (${dto.quantidade}) é superior ao saldo disponível (${saldoAnterior} ${produto.unidadeMedida})`,
-        saldoDisponivel: saldoAnterior,
-      });
-    }
-
-    const saldoPosterior =
-      dto.tipoAjuste === TipoAjusteEstoque.ACRESCENTAR
-        ? saldoAnterior + dto.quantidade
-        : saldoAnterior - dto.quantidade;
-    const codigo = await this.estoqueRepository.proximoCodigoMovimentacao();
-
-    const movimentacao = new MovimentacaoEstoque({
-      id: randomUUID(),
-      codigo,
-      produtoId: produto.id,
-      produtoCodigo: produto.codigo,
-      produtoNome: produto.nome,
-      unidadeMedida: produto.unidadeMedida,
-      tipo: TipoMovimentacaoEstoque.AJUSTE,
-      motivo: `Ajuste (${dto.tipoAjuste})`,
-      tipoAjuste: dto.tipoAjuste,
-      quantidade: dto.quantidade,
-      saldoAnterior,
-      saldoPosterior,
-      data: dataMovimentacao,
-      usuarioResponsavelId: usuario.id,
-      usuarioResponsavelNome: usuario.nome,
-      observacao: dto.observacao?.trim() || null,
-      justificativa,
-      movimentacaoOrigemId: dto.movimentacaoOrigemId ?? null,
-      criadoEm: agora,
-    });
-
-    await this.estoqueRepository.atualizarSaldo(
-      produto.id,
-      saldoPosterior,
-      agora,
+    const registrada = await this.estoqueRepository.executarMovimentacaoAtomica(
+      {
+        id: randomUUID(),
+        produto,
+        tipo: TipoMovimentacaoEstoque.AJUSTE,
+        motivo: `Ajuste (${dto.tipoAjuste})`,
+        tipoAjuste: dto.tipoAjuste,
+        quantidade: dto.quantidade,
+        delta,
+        lote,
+        data: dataMovimentacao,
+        usuarioResponsavelId: usuario.id,
+        usuarioResponsavelNome: usuario.nome,
+        observacao: dto.observacao?.trim() || null,
+        justificativa,
+        movimentacaoOrigemId: dto.movimentacaoOrigemId ?? null,
+        criadoEm: agora,
+      },
     );
-    const registrada =
-      await this.estoqueRepository.registrarMovimentacao(movimentacao);
 
     return MovimentacaoEstoqueResponseDto.fromModel(registrada);
   }
 
   /**
    * UC05 – Consultar histórico de movimentações:
-   * Lista as movimentações da mais recente para a mais antiga, com filtros de produto, tipo e período.
-   * As movimentações são somente para leitura (R4).
+   * Lista as movimentações de forma paginada da mais recente para a mais antiga,
+   * com filtros de produto, tipo, lote e período. As movimentações são somente para leitura (R4).
    */
-  async consultarHistorico(filtros?: HistoricoMovimentacaoFiltroDto): Promise<{
-    total: number;
-    mensagem?: string;
-    movimentacoes: MovimentacaoEstoqueResponseDto[];
-  }> {
-    const lista = await this.estoqueRepository.listarMovimentacoes(filtros);
+  async consultarHistorico(filtros?: HistoricoMovimentacaoFiltroDto): Promise<
+    PaginacaoMeta & {
+      mensagem?: string;
+      movimentacoes: MovimentacaoEstoqueResponseDto[];
+    }
+  > {
+    const { page, limit } = normalizarPaginacao(filtros);
+    const { itens, total } =
+      await this.estoqueRepository.listarMovimentacoesPaginado(filtros);
 
-    if (lista.length === 0) {
+    if (total === 0) {
       // UC05 FA1: Nenhuma movimentação encontrada
       return {
-        total: 0,
+        ...calcularPaginacao(0, page, limit),
         mensagem: 'Nenhuma movimentação encontrada',
         movimentacoes: [],
       };
     }
 
     return {
-      total: lista.length,
-      movimentacoes: lista.map((m) =>
+      ...calcularPaginacao(total, page, limit),
+      movimentacoes: itens.map((m) =>
         MovimentacaoEstoqueResponseDto.fromModel(m),
       ),
     };

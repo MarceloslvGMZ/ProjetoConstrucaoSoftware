@@ -1,11 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { PaginacaoQueryDto } from '../common/paginacao-query.dto';
 import { SituacaoProduto } from './produto.model';
 
 /**
  * Filtros de busca para consulta de produtos no catálogo (CU03 – UC01).
  */
-export class ProdutoFiltroDto {
+export class ProdutoFiltroDto extends PaginacaoQueryDto {
   @ApiPropertyOptional({
     example: 'PVC',
     description: 'Buscar por nome ou código do produto (busca parcial)',

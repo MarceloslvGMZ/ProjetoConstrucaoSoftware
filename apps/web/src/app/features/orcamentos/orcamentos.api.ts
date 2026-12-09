@@ -2,6 +2,10 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { apiUrl } from '../../core/api-base-url';
+import {
+  PaginacaoMetaDto,
+  aplicarParamsPaginacao,
+} from '../../shared/ui/pagination/paginacao-api';
 
 export type SituacaoOrcamento =
   | 'Rascunho'
@@ -47,8 +51,7 @@ export interface OrcamentoDto {
   atualizadoEm: string;
 }
 
-export interface OrcamentosListaDto {
-  total: number;
+export interface OrcamentosListaDto extends PaginacaoMetaDto {
   orcamentos: OrcamentoDto[];
 }
 
@@ -62,6 +65,8 @@ export class OrcamentosApi {
     periodoInicial?: string;
     periodoFinal?: string;
     situacao?: SituacaoOrcamento;
+    page?: number;
+    limit?: number;
   }): Observable<OrcamentosListaDto> {
     let params = new HttpParams();
     if (f.numero !== undefined && f.numero !== null)
@@ -70,6 +75,7 @@ export class OrcamentosApi {
     if (f.periodoInicial) params = params.set('periodoInicial', f.periodoInicial);
     if (f.periodoFinal) params = params.set('periodoFinal', f.periodoFinal);
     if (f.situacao) params = params.set('situacao', f.situacao);
+    params = aplicarParamsPaginacao(params, f);
     return this.http.get<OrcamentosListaDto>(apiUrl('/orcamentos'), { params });
   }
 

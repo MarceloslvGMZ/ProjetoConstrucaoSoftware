@@ -63,6 +63,17 @@ export class UpdateProdutoDto {
   valorUnitario?: number;
 
   @ApiPropertyOptional({
+    example: 30,
+    description:
+      'Limite mínimo recomendado de estoque para alerta de estoque baixo (não pode ser negativo)',
+    minimum: 0,
+  })
+  @IsOptional()
+  @IsNumber({}, { message: 'Limite mínimo de estoque deve ser numérico' })
+  @Min(0, { message: 'O limite mínimo de estoque não pode ser negativo' })
+  limiteMinimoEstoque?: number;
+
+  @ApiPropertyOptional({
     example: 0.85,
     description: 'Coeficiente de consumo (não pode ser negativo — RN02)',
     minimum: 0,

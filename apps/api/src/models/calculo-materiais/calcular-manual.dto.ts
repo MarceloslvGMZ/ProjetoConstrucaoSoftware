@@ -5,6 +5,7 @@ import {
   IsPositive,
   IsString,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -55,4 +56,14 @@ export class CalcularManualDto {
   @IsString()
   @IsOptional()
   nomeAmbiente?: string;
+
+  @ApiPropertyOptional({
+    example: 'Casa João - Sala',
+    description: 'Nome opcional do cálculo',
+    maxLength: 120,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  nome?: string;
 }

@@ -2,6 +2,7 @@ export { UsuarioEntity } from './usuario.entity';
 export { ProdutoEntity } from './produto.entity';
 export { ProdutoHistoricoEntity } from './produto-historico.entity';
 export { ItemEstoqueEntity } from './item-estoque.entity';
+export { ItemEstoqueLoteEntity } from './item-estoque-lote.entity';
 export { MovimentacaoEstoqueEntity } from './movimentacao-estoque.entity';
 export { CalculoMateriaisEntity } from './calculo-materiais.entity';
 export { ComodoCalculoEntity } from './comodo-calculo.entity';

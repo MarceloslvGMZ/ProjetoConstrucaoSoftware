@@ -44,4 +44,14 @@ export class InterpretarIaDto {
   @Max(50)
   @IsOptional()
   margemPerdaPercentual?: number;
+
+  @ApiPropertyOptional({
+    example: 'Apartamento Maria',
+    description: 'Nome opcional do cálculo',
+    maxLength: 120,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  nome?: string;
 }

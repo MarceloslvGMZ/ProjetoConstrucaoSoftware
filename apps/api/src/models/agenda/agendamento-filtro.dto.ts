@@ -1,11 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { PaginacaoQueryDto } from '../common/paginacao-query.dto';
 import { SituacaoAgendamento } from './agendamento.model';
 
 /**
  * Filtros para consulta da tabela de agendamentos e calendário (CU07 – UC01).
  */
-export class AgendamentoFiltroDto {
+export class AgendamentoFiltroDto extends PaginacaoQueryDto {
   @ApiPropertyOptional({
     example: '2026-11-25',
     description: 'Filtrar agendamentos de uma data específica (YYYY-MM-DD)',

@@ -3,6 +3,10 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { apiUrl } from '../../core/api-base-url';
 import { FuncaoUsuario, SituacaoUsuario } from '../../core/auth/auth.models';
+import {
+  PaginacaoMetaDto,
+  aplicarParamsPaginacao,
+} from '../../shared/ui/pagination/paginacao-api';
 
 export interface UsuarioDto {
   id: string;
@@ -14,8 +18,7 @@ export interface UsuarioDto {
   atualizadoEm: string;
 }
 
-export interface UsuariosListaDto {
-  total: number;
+export interface UsuariosListaDto extends PaginacaoMetaDto {
   usuarios: UsuarioDto[];
 }
 
@@ -37,11 +40,18 @@ export interface UpdateUsuarioPayload {
 export class UsuariosApi {
   private readonly http = inject(HttpClient);
 
-  listar(filtro?: string): Observable<UsuariosListaDto> {
+  listar(
+    filtroOuOpts?: string | { filtro?: string; page?: number; limit?: number },
+  ): Observable<UsuariosListaDto> {
+    const opts =
+      typeof filtroOuOpts === 'string'
+        ? { filtro: filtroOuOpts }
+        : (filtroOuOpts ?? {});
     let params = new HttpParams();
-    if (filtro?.trim()) {
-      params = params.set('filtro', filtro.trim());
+    if (opts.filtro?.trim()) {
+      params = params.set('filtro', opts.filtro.trim());
     }
+    params = aplicarParamsPaginacao(params, opts);
     return this.http.get<UsuariosListaDto>(apiUrl('/usuarios'), { params });
   }
 

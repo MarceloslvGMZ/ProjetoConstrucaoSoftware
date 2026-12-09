@@ -5,6 +5,11 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import {
+  PaginacaoMeta,
+  calcularPaginacao,
+  normalizarPaginacao,
+} from '../models/common/paginacao-query.dto';
 import { CreateOrcamentoDto } from '../models/orcamento/create-orcamento.dto';
 import { OrcamentoFiltroDto } from '../models/orcamento/orcamento-filtro.dto';
 import { OrcamentoResponseDto } from '../models/orcamento/orcamento-response.dto';
@@ -139,14 +144,15 @@ export class OrcamentoService {
     return OrcamentoResponseDto.fromModel(salvo);
   }
 
-  async listar(filtros?: OrcamentoFiltroDto): Promise<{
-    total: number;
-    orcamentos: OrcamentoResponseDto[];
-  }> {
-    const lista = await this.orcamentoRepository.search(filtros);
+  async listar(
+    filtros?: OrcamentoFiltroDto,
+  ): Promise<PaginacaoMeta & { orcamentos: OrcamentoResponseDto[] }> {
+    const { page, limit } = normalizarPaginacao(filtros);
+    const { itens, total } =
+      await this.orcamentoRepository.searchPaginado(filtros);
     return {
-      total: lista.length,
-      orcamentos: lista.map((o) => OrcamentoResponseDto.fromModel(o)),
+      ...calcularPaginacao(total, page, limit),
+      orcamentos: itens.map((o) => OrcamentoResponseDto.fromModel(o)),
     };
   }
 

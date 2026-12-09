@@ -6,6 +6,11 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import {
+  PaginacaoMeta,
+  calcularPaginacao,
+  normalizarPaginacao,
+} from '../models/common/paginacao-query.dto';
 import { AgendamentoFiltroDto } from '../models/agenda/agendamento-filtro.dto';
 import { AgendamentoResponseDto } from '../models/agenda/agendamento-response.dto';
 import {
@@ -141,14 +146,15 @@ export class AgendaService {
     return AgendamentoResponseDto.fromModel(criado);
   }
 
-  async listar(filtros?: AgendamentoFiltroDto): Promise<{
-    total: number;
-    agendamentos: AgendamentoResponseDto[];
-  }> {
-    const lista = await this.agendamentoRepository.search(filtros);
+  async listar(
+    filtros?: AgendamentoFiltroDto,
+  ): Promise<PaginacaoMeta & { agendamentos: AgendamentoResponseDto[] }> {
+    const { page, limit } = normalizarPaginacao(filtros);
+    const { itens, total } =
+      await this.agendamentoRepository.searchPaginado(filtros);
     return {
-      total: lista.length,
-      agendamentos: lista.map((a) => AgendamentoResponseDto.fromModel(a)),
+      ...calcularPaginacao(total, page, limit),
+      agendamentos: itens.map((a) => AgendamentoResponseDto.fromModel(a)),
     };
   }
 

@@ -251,4 +251,60 @@ describe('AgendaService (CU07 – Manter Agenda)', () => {
       ).rejects.toThrow(BadRequestException);
     });
   });
+
+  describe('listar com paginação', () => {
+    it('pagina agendamentos ordenados por dataInicio ASC e retorna metadados corretos', async () => {
+      const datas = [
+        '2026-11-30T08:00:00.000Z',
+        '2026-11-20T08:00:00.000Z',
+        '2026-11-25T08:00:00.000Z',
+      ];
+
+      for (let i = 0; i < datas.length; i += 1) {
+        const orcamento = await orcamentoService.criar(
+          {
+            calculoMateriaisId: 'calc-pvc-001',
+            cliente: {
+              nome: `Cliente Agenda ${i + 1}`,
+              telefone: '(11) 98888-7777',
+              enderecoObra: `Rua ${i + 1}, 50`,
+            },
+            valorMaoDeObra: 500,
+          },
+          usuarioMock,
+        );
+        await orcamentoService.aprovar(orcamento.id, usuarioMock);
+        await agendaService.criar(
+          {
+            orcamentoId: orcamento.id,
+            dataInicio: datas[i],
+            descricaoServico: `Serviço ${i + 1}`,
+          },
+          usuarioMock,
+        );
+      }
+
+      const pagina1 = await agendaService.listar({ page: 1, limit: 2 });
+
+      expect(pagina1.total).toBe(3);
+      expect(pagina1.page).toBe(1);
+      expect(pagina1.limit).toBe(2);
+      expect(pagina1.totalPages).toBe(2);
+      expect(pagina1.agendamentos).toHaveLength(2);
+      expect(
+        pagina1.agendamentos.map((a) => new Date(a.dataInicio).toISOString()),
+      ).toEqual(['2026-11-20T08:00:00.000Z', '2026-11-25T08:00:00.000Z']);
+
+      const pagina2 = await agendaService.listar({ page: 2, limit: 2 });
+
+      expect(pagina2.total).toBe(3);
+      expect(pagina2.page).toBe(2);
+      expect(pagina2.limit).toBe(2);
+      expect(pagina2.totalPages).toBe(2);
+      expect(pagina2.agendamentos).toHaveLength(1);
+      expect(new Date(pagina2.agendamentos[0].dataInicio).toISOString()).toBe(
+        '2026-11-30T08:00:00.000Z',
+      );
+    });
+  });
 });

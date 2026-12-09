@@ -46,6 +46,7 @@ export class CalculadoraPage implements OnInit, OnDestroy {
   readonly areaLocal = signal<number | null>(null);
 
   readonly formManual = this.fb.nonNullable.group({
+    nome: ['', Validators.maxLength(120)],
     larguraM: [null as number | null, [Validators.required, Validators.min(0.01)]],
     comprimentoM: [
       null as number | null,
@@ -57,6 +58,7 @@ export class CalculadoraPage implements OnInit, OnDestroy {
   });
 
   readonly formTexto = this.fb.nonNullable.group({
+    nome: ['', Validators.maxLength(120)],
     textoLivre: ['', Validators.required],
     tipoAcabamento: [''],
     margemPerdaPercentual: [10],
@@ -131,6 +133,7 @@ export class CalculadoraPage implements OnInit, OnDestroy {
         tipoAcabamento: v.tipoAcabamento,
         margemPerdaPercentual: Number(v.margemPerdaPercentual),
         nomeAmbiente: v.nomeAmbiente.trim() || undefined,
+        nome: v.nome.trim() || undefined,
       })
       .subscribe({
         next: (r) => {
@@ -156,6 +159,7 @@ export class CalculadoraPage implements OnInit, OnDestroy {
         textoLivre: v.textoLivre.trim(),
         tipoAcabamento: v.tipoAcabamento || undefined,
         margemPerdaPercentual: Number(v.margemPerdaPercentual),
+        nome: v.nome.trim() || undefined,
       })
       .subscribe({
         next: (r) => {
@@ -176,19 +180,21 @@ export class CalculadoraPage implements OnInit, OnDestroy {
   recalcular(): void {
     const atual = this.resultado();
     if (!atual || this.calculando()) return;
-    const tipo =
-      this.modo() === 'manual'
-        ? this.formManual.controls.tipoAcabamento.value
-        : this.formTexto.controls.tipoAcabamento.value;
-    const margem =
-      this.modo() === 'manual'
-        ? this.formManual.controls.margemPerdaPercentual.value
-        : this.formTexto.controls.margemPerdaPercentual.value;
+    const formAtivo =
+      this.modo() === 'manual' ? this.formManual : this.formTexto;
+    if (formAtivo.controls.nome.invalid) {
+      formAtivo.controls.nome.markAsTouched();
+      return;
+    }
+    const tipo = formAtivo.controls.tipoAcabamento.value;
+    const margem = formAtivo.controls.margemPerdaPercentual.value;
+    const nomeAtual = formAtivo.controls.nome.value;
     this.calculando.set(true);
     this.api
       .recalcular(atual.id, {
         tipoAcabamento: tipo || undefined,
         margemPerdaPercentual: Number(margem),
+        nome: nomeAtual.trim(),
       })
       .subscribe({
         next: (r) => {

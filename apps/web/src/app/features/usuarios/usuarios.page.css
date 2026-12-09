@@ -83,3 +83,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+app-pagination {
+  display: block;
+  margin-top: 1.25rem;
+}

@@ -13,7 +13,6 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
-  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -22,6 +21,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { CreateUsuarioDto } from '../models/usuario/create-usuario.dto';
 import { UpdateUsuarioDto } from '../models/usuario/update-usuario.dto';
 import { FuncaoUsuario } from '../models/usuario/usuario.model';
+import { UsuarioFiltroDto } from '../models/usuario/usuario-filtro.dto';
 import { UsuarioResponseDto } from '../models/usuario/usuario-response.dto';
 import { UsuarioService } from '../services/usuario.service';
 
@@ -46,16 +46,11 @@ export class UsuarioController {
 
   @Get()
   @ApiOperation({ summary: 'Consultar usuários' })
-  @ApiQuery({
-    name: 'filtro',
-    required: false,
-    description: 'Busca por nome ou função',
-  })
   @ApiOkResponse({
-    description: 'Listagem com total e usuários',
+    description: 'Listagem paginada com total e usuários',
   })
-  listar(@Query('filtro') filtro?: string) {
-    return this.usuarioService.listar(filtro);
+  listar(@Query() filtros: UsuarioFiltroDto) {
+    return this.usuarioService.listar(filtros);
   }
 
   @Get(':id')

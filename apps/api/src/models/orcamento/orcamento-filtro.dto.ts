@@ -1,12 +1,13 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import { PaginacaoQueryDto } from '../common/paginacao-query.dto';
 import { SituacaoOrcamento } from './orcamento.model';
 
 /**
  * Filtros de busca para consulta de orçamentos (CU06 – UC01).
  */
-export class OrcamentoFiltroDto {
+export class OrcamentoFiltroDto extends PaginacaoQueryDto {
   @ApiPropertyOptional({
     example: 1001,
     description: 'Filtrar por número sequencial exato do orçamento',

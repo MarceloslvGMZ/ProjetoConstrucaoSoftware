@@ -1,6 +1,11 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { UsuarioAutenticado } from '../../../src/auth/usuario-autenticado';
+import { CalcularManualDto } from '../../../src/models/calculo-materiais/calcular-manual.dto';
+import { InterpretarIaDto } from '../../../src/models/calculo-materiais/interpretar-ia.dto';
+import { RecalcularDto } from '../../../src/models/calculo-materiais/recalcular.dto';
 import { CalculoMateriaisRepository } from '../../../src/repositories/calculo-materiais.repository';
 import { EstoqueRepository } from '../../../src/repositories/estoque.repository';
 import { OrcamentoRepository } from '../../../src/repositories/orcamento.repository';
@@ -134,6 +139,34 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
           usuarioMock,
         ),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('deve salvar nome com trim quando informado e retornar null quando omitido', async () => {
+      const comNome = await service.calcularManual(
+        {
+          larguraM: 4,
+          comprimentoM: 5,
+          tipoAcabamento: 'PVC Branco',
+          margemPerdaPercentual: 10,
+          nome: '  Casa João - Sala  ',
+        },
+        usuarioMock,
+      );
+      expect(comNome.nome).toBe('Casa João - Sala');
+
+      const buscadoComNome = await service.buscarPorId(comNome.id);
+      expect(buscadoComNome.nome).toBe('Casa João - Sala');
+
+      const semNome = await service.calcularManual(
+        {
+          larguraM: 4,
+          comprimentoM: 5,
+          tipoAcabamento: 'PVC Branco',
+          margemPerdaPercentual: 10,
+        },
+        usuarioMock,
+      );
+      expect(semNome.nome).toBeNull();
     });
   });
 
@@ -280,6 +313,33 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
         ),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('deve salvar e retornar nome na interpretação com IA', async () => {
+      iaMedidas.interpretar.mockResolvedValue({
+        provedor: 'openrouter',
+        tipoAcabamentoInferido: 'PVC Branco',
+        comodos: [
+          new ComodoIdentificado({
+            nome: 'Sala',
+            larguraM: 3,
+            comprimentoM: 4,
+          }),
+        ],
+      });
+
+      const resultado = await service.interpretarComIa(
+        {
+          textoLivre: 'sala de 3x4, PVC branco',
+          margemPerdaPercentual: 10,
+          nome: 'Apartamento Maria',
+        },
+        usuarioMock,
+      );
+
+      expect(resultado.nome).toBe('Apartamento Maria');
+      const buscado = await service.buscarPorId(resultado.id);
+      expect(buscado.nome).toBe('Apartamento Maria');
+    });
   });
 
   describe('recalcular', () => {
@@ -318,6 +378,69 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
           usuarioMock,
         ),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('deve preservar nome quando omitido, atualizar quando enviado e limpar quando vazio', async () => {
+      const original = await service.calcularManual(
+        {
+          larguraM: 4,
+          comprimentoM: 5,
+          tipoAcabamento: 'PVC Branco',
+          margemPerdaPercentual: 10,
+          nome: 'Obra Inicial',
+        },
+        usuarioMock,
+      );
+
+      const preservado = await service.recalcular(
+        original.id,
+        { margemPerdaPercentual: 15 },
+        usuarioMock,
+      );
+      expect(preservado.nome).toBe('Obra Inicial');
+
+      const atualizado = await service.recalcular(
+        original.id,
+        { nome: '  Novo Nome  ' },
+        usuarioMock,
+      );
+      expect(atualizado.nome).toBe('Novo Nome');
+
+      const limpo = await service.recalcular(
+        original.id,
+        { nome: '   ' },
+        usuarioMock,
+      );
+      expect(limpo.nome).toBeNull();
+    });
+  });
+
+  describe('validação dos DTOs de nomeação', () => {
+    it('deve rejeitar nome com 121 caracteres em CalcularManualDto, InterpretarIaDto e RecalcularDto', async () => {
+      const nomeLongo = 'a'.repeat(121);
+
+      const manualDto = plainToInstance(CalcularManualDto, {
+        larguraM: 4,
+        comprimentoM: 5,
+        tipoAcabamento: 'PVC Branco',
+        margemPerdaPercentual: 10,
+        nome: nomeLongo,
+      });
+      const errosManual = await validate(manualDto);
+      expect(errosManual.some((e) => e.property === 'nome')).toBe(true);
+
+      const iaDto = plainToInstance(InterpretarIaDto, {
+        textoLivre: 'sala 4x5',
+        nome: nomeLongo,
+      });
+      const errosIa = await validate(iaDto);
+      expect(errosIa.some((e) => e.property === 'nome')).toBe(true);
+
+      const recalcularDto = plainToInstance(RecalcularDto, {
+        nome: nomeLongo,
+      });
+      const errosRecalcular = await validate(recalcularDto);
+      expect(errosRecalcular.some((e) => e.property === 'nome')).toBe(true);
     });
   });
 });

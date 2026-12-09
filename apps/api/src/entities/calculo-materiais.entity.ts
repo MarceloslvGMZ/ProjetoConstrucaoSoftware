@@ -5,6 +5,9 @@ export class CalculoMateriaisEntity {
   @PrimaryColumn({ type: 'varchar', length: 36 })
   id!: string;
 
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  nome!: string | null;
+
   @Column({ type: 'varchar', length: 20 })
   origem!: string;
 

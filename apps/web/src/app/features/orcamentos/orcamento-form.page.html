@@ -26,7 +26,7 @@
               <option value="">Selecione</option>
               @for (c of calculos(); track c.id) {
                 <option [value]="c.id">
-                  {{ c.tipoAcabamento }} · {{ c.areaTotalM2 }} m² · {{ money(c.valorEstimadoTotal) }}
+                  {{ rotuloCalculo(c) }}
                 </option>
               }
             </select>

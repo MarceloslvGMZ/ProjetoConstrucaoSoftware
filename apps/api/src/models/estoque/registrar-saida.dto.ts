@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  MaxLength,
 } from 'class-validator';
 import { MotivoSaidaEstoque } from './estoque.model';
 
@@ -57,4 +58,14 @@ export class RegistrarSaidaEstoqueDto {
   @IsString()
   @IsOptional()
   observacao?: string;
+
+  @ApiPropertyOptional({
+    example: 'LOTE-2026-01',
+    maxLength: 60,
+    description: 'Identificador opcional do lote a ser baixado',
+  })
+  @IsString()
+  @MaxLength(60, { message: 'O lote deve ter no máximo 60 caracteres' })
+  @IsOptional()
+  lote?: string;
 }

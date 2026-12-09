@@ -3,11 +3,44 @@ import { Produto, SituacaoProduto } from '../produto/produto.model';
 import {
   ESTOQUE_NIVEL_RECOMENDADO_PADRAO,
   ItemEstoque,
+  ItemEstoqueLote,
   MovimentacaoEstoque,
   StatusNivelEstoque,
   TipoAjusteEstoque,
   TipoMovimentacaoEstoque,
+  ordenarLotesEstoque,
 } from './estoque.model';
+
+export class LoteEstoqueResponseDto {
+  @ApiPropertyOptional({ example: 'LOTE-2026-01', nullable: true })
+  lote!: string | null;
+
+  @ApiProperty({ example: 25 })
+  quantidadeAtual!: number;
+
+  @ApiProperty()
+  atualizadoEm!: Date;
+}
+
+export class OpcaoProdutoEstoqueDto {
+  @ApiProperty({ example: '3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  produtoId!: string;
+
+  @ApiProperty({ example: 'PVC-200-6M' })
+  codigo!: string;
+
+  @ApiProperty({ example: 'Régua de PVC Branco 20cm x 6m' })
+  nome!: string;
+
+  @ApiProperty({ example: 'barra' })
+  unidadeMedida!: string;
+
+  @ApiProperty({ enum: SituacaoProduto, example: SituacaoProduto.ATIVO })
+  situacao!: SituacaoProduto;
+
+  @ApiProperty({ example: 40 })
+  quantidadeAtual!: number;
+}
 
 /**
  * Representação do saldo atual de um produto na consulta de estoque (CU04 – UC01).
@@ -34,6 +67,12 @@ export class SaldoEstoqueResponseDto {
   @ApiProperty({ example: 40 })
   quantidadeAtual!: number;
 
+  @ApiProperty({ example: 30 })
+  limiteMinimoEstoque!: number;
+
+  @ApiProperty({ type: [LoteEstoqueResponseDto] })
+  lotes!: LoteEstoqueResponseDto[];
+
   @ApiProperty({
     enum: StatusNivelEstoque,
     example: StatusNivelEstoque.EM_ESTOQUE,
@@ -52,11 +91,14 @@ export class SaldoEstoqueResponseDto {
   @ApiProperty()
   atualizadoEm!: Date;
 
-  static calcularStatusEstoque(quantidadeAtual: number): StatusNivelEstoque {
+  static calcularStatusEstoque(
+    quantidadeAtual: number,
+    limiteMinimoEstoque = ESTOQUE_NIVEL_RECOMENDADO_PADRAO,
+  ): StatusNivelEstoque {
     if (quantidadeAtual <= 0) {
       return StatusNivelEstoque.SEM_ESTOQUE;
     }
-    if (quantidadeAtual <= ESTOQUE_NIVEL_RECOMENDADO_PADRAO) {
+    if (limiteMinimoEstoque > 0 && quantidadeAtual <= limiteMinimoEstoque) {
       return StatusNivelEstoque.ESTOQUE_BAIXO;
     }
     return StatusNivelEstoque.EM_ESTOQUE;
@@ -65,11 +107,19 @@ export class SaldoEstoqueResponseDto {
   static fromModel(
     produto: Produto,
     estoque?: ItemEstoque,
+    lotes: ItemEstoqueLote[] = [],
   ): SaldoEstoqueResponseDto {
     const dto = new SaldoEstoqueResponseDto();
     const quantidadeAtual = estoque?.quantidadeAtual ?? 0;
-    const statusEstoque =
-      SaldoEstoqueResponseDto.calcularStatusEstoque(quantidadeAtual);
+    const limiteMinimoEstoque =
+      produto.limiteMinimoEstoque !== undefined &&
+      produto.limiteMinimoEstoque !== null
+        ? produto.limiteMinimoEstoque
+        : ESTOQUE_NIVEL_RECOMENDADO_PADRAO;
+    const statusEstoque = SaldoEstoqueResponseDto.calcularStatusEstoque(
+      quantidadeAtual,
+      limiteMinimoEstoque,
+    );
 
     dto.produtoId = produto.id;
     dto.codigo = produto.codigo;
@@ -78,10 +128,35 @@ export class SaldoEstoqueResponseDto {
     dto.unidadeMedida = produto.unidadeMedida;
     dto.situacao = produto.situacao;
     dto.quantidadeAtual = quantidadeAtual;
+    dto.limiteMinimoEstoque = limiteMinimoEstoque;
     dto.statusEstoque = statusEstoque;
     dto.abaixoNivelRecomendado =
       statusEstoque !== StatusNivelEstoque.EM_ESTOQUE;
     dto.atualizadoEm = estoque?.atualizadoEm ?? produto.atualizadoEm;
+
+    const lotesPositivos = [...lotes]
+      .filter((l) => l.quantidadeAtual > 0)
+      .sort(ordenarLotesEstoque)
+      .map((l) => {
+        const loteDto = new LoteEstoqueResponseDto();
+        loteDto.lote = l.lote;
+        loteDto.quantidadeAtual = l.quantidadeAtual;
+        loteDto.atualizadoEm = l.atualizadoEm;
+        return loteDto;
+      });
+
+    if (lotesPositivos.length > 0) {
+      dto.lotes = lotesPositivos;
+    } else if (quantidadeAtual > 0) {
+      const loteLegado = new LoteEstoqueResponseDto();
+      loteLegado.lote = null;
+      loteLegado.quantidadeAtual = quantidadeAtual;
+      loteLegado.atualizadoEm = dto.atualizadoEm;
+      dto.lotes = [loteLegado];
+    } else {
+      dto.lotes = [];
+    }
+
     return dto;
   }
 }
@@ -133,6 +208,15 @@ export class MovimentacaoEstoqueResponseDto {
   @ApiProperty({ example: 50 })
   saldoPosterior!: number;
 
+  @ApiPropertyOptional({ example: 'LOTE-2026-01', nullable: true })
+  lote!: string | null;
+
+  @ApiPropertyOptional({ example: 0, nullable: true })
+  saldoLoteAnterior!: number | null;
+
+  @ApiPropertyOptional({ example: 50, nullable: true })
+  saldoLotePosterior!: number | null;
+
   @ApiProperty()
   data!: Date;
 
@@ -170,6 +254,9 @@ export class MovimentacaoEstoqueResponseDto {
     dto.quantidade = movimentacao.quantidade;
     dto.saldoAnterior = movimentacao.saldoAnterior;
     dto.saldoPosterior = movimentacao.saldoPosterior;
+    dto.lote = movimentacao.lote;
+    dto.saldoLoteAnterior = movimentacao.saldoLoteAnterior;
+    dto.saldoLotePosterior = movimentacao.saldoLotePosterior;
     dto.data = movimentacao.data;
     dto.usuarioResponsavelId = movimentacao.usuarioResponsavelId;
     dto.usuarioResponsavelNome = movimentacao.usuarioResponsavelNome;

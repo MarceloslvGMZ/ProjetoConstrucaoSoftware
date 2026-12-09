@@ -4,6 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
 import { UsuarioAutenticado } from '../../../src/auth/usuario-autenticado';
 import { MotivoEntradaEstoque } from '../../../src/models/estoque/estoque.model';
 import {
@@ -13,7 +15,9 @@ import {
   SituacaoOrcamento,
 } from '../../../src/models/orcamento/orcamento.model';
 import { CreateProdutoDto } from '../../../src/models/produto/create-produto.dto';
+import { ProdutoFiltroDto } from '../../../src/models/produto/produto-filtro.dto';
 import { SituacaoProduto } from '../../../src/models/produto/produto.model';
+import { UpdateProdutoDto } from '../../../src/models/produto/update-produto.dto';
 import { EstoqueRepository } from '../../../src/repositories/estoque.repository';
 import { OrcamentoRepository } from '../../../src/repositories/orcamento.repository';
 import { ProdutoRepository } from '../../../src/repositories/produto.repository';
@@ -174,12 +178,116 @@ describe('ProdutoService (CU03 – Manter Produto)', () => {
         ),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('deve definir limiteMinimoEstoque padrão como 30 quando omitido', async () => {
+      const criado = await produtoService.criar(
+        {
+          codigo: 'LIM-PADRAO',
+          nome: 'Produto Limite Padrão',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 25,
+        },
+        usuarioMock,
+      );
+
+      expect(criado.limiteMinimoEstoque).toBe(30);
+    });
+
+    it('deve preservar limiteMinimoEstoque igual a 0 quando informado explicitamente', async () => {
+      const criado = await produtoService.criar(
+        {
+          codigo: 'LIM-ZERO',
+          nome: 'Produto Limite Zero',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 25,
+          limiteMinimoEstoque: 0,
+        },
+        usuarioMock,
+      );
+
+      expect(criado.limiteMinimoEstoque).toBe(0);
+
+      const buscado = await produtoService.buscarPorId(criado.id);
+      expect(buscado.limiteMinimoEstoque).toBe(0);
+    });
+
+    it('deve rejeitar limiteMinimoEstoque negativo na criação com campo limiteMinimoEstoque', async () => {
+      let erroCapturado: unknown;
+      try {
+        await produtoService.criar(
+          {
+            codigo: 'LIM-NEG',
+            nome: 'Produto Limite Negativo',
+            categoria: 'Acessórios',
+            unidadeMedida: 'unidade',
+            valorUnitario: 10,
+            limiteMinimoEstoque: -1,
+          },
+          usuarioMock,
+        );
+      } catch (err) {
+        erroCapturado = err;
+      }
+
+      expect(erroCapturado).toBeInstanceOf(BadRequestException);
+      expect((erroCapturado as BadRequestException).getResponse()).toEqual(
+        expect.objectContaining({ campo: 'limiteMinimoEstoque' }),
+      );
+    });
+
+    it('deve validar limiteMinimoEstoque e paginação nos DTOs com whitelist e forbidNonWhitelisted', () => {
+      const opts = { whitelist: true, forbidNonWhitelisted: true };
+
+      const createValido = plainToInstance(CreateProdutoDto, {
+        codigo: 'DTO-01',
+        nome: 'Produto DTO',
+        categoria: 'Forro de PVC',
+        unidadeMedida: 'barra',
+        valorUnitario: 20,
+        limiteMinimoEstoque: 0,
+      });
+      expect(validateSync(createValido, opts)).toHaveLength(0);
+
+      const createInvalido = plainToInstance(CreateProdutoDto, {
+        codigo: 'DTO-02',
+        nome: 'Produto DTO Inválido',
+        categoria: 'Forro de PVC',
+        unidadeMedida: 'barra',
+        valorUnitario: 20,
+        limiteMinimoEstoque: -1,
+      });
+      expect(validateSync(createInvalido, opts).length).toBeGreaterThan(0);
+
+      const updateValido = plainToInstance(UpdateProdutoDto, {
+        limiteMinimoEstoque: 12,
+      });
+      expect(validateSync(updateValido, opts)).toHaveLength(0);
+
+      const updateInvalido = plainToInstance(UpdateProdutoDto, {
+        limiteMinimoEstoque: -1,
+      });
+      expect(validateSync(updateInvalido, opts).length).toBeGreaterThan(0);
+
+      const filtroValido = plainToInstance(ProdutoFiltroDto, {
+        busca: 'PVC',
+        page: '2',
+        limit: '5',
+      });
+      expect(validateSync(filtroValido, opts)).toHaveLength(0);
+      expect(filtroValido.page).toBe(2);
+      expect(filtroValido.limit).toBe(5);
+    });
   });
 
   describe('listar e consultar (UC01)', () => {
     it('deve retornar mensagem "Nenhum produto cadastrado" quando catálogo estiver vazio (UC01 FA1)', async () => {
       const resultado = await produtoService.listar();
       expect(resultado.total).toBe(0);
+      expect(resultado.page).toBe(1);
+      expect(resultado.limit).toBe(10);
+      expect(resultado.totalPages).toBe(0);
       expect(resultado.produtos).toHaveLength(0);
       expect(resultado.mensagem).toBe('Nenhum produto cadastrado');
     });
@@ -215,6 +323,7 @@ describe('ProdutoService (CU03 – Manter Produto)', () => {
 
       const buscaCodigo = await produtoService.listar({ busca: 'PVC-001' });
       expect(buscaCodigo.total).toBe(1);
+      expect(buscaCodigo.totalPages).toBe(1);
       expect(buscaCodigo.produtos[0].id).toBe(p1.id);
 
       const filtroInativos = await produtoService.listar({
@@ -227,7 +336,49 @@ describe('ProdutoService (CU03 – Manter Produto)', () => {
         busca: 'INEXISTENTE-999',
       });
       expect(buscaSemResultado.total).toBe(0);
+      expect(buscaSemResultado.totalPages).toBe(0);
       expect(buscaSemResultado.mensagem).toBe('Nenhum produto encontrado');
+    });
+
+    it('deve paginar 12 produtos ordenados por nome ASC e respeitar página fora do intervalo', async () => {
+      for (let i = 12; i >= 1; i -= 1) {
+        const numero = String(i).padStart(2, '0');
+        await produtoService.criar(
+          {
+            codigo: `PROD-${numero}`,
+            nome: `Produto ${numero}`,
+            categoria: 'Forro de PVC',
+            unidadeMedida: 'barra',
+            valorUnitario: 30 + i,
+          },
+          usuarioMock,
+        );
+      }
+
+      const pagina2 = await produtoService.listar({ page: 2, limit: 5 });
+
+      expect(pagina2.total).toBe(12);
+      expect(pagina2.page).toBe(2);
+      expect(pagina2.limit).toBe(5);
+      expect(pagina2.totalPages).toBe(3);
+      expect(pagina2.mensagem).toBeUndefined();
+      expect(pagina2.produtos).toHaveLength(5);
+      expect(pagina2.produtos.map((p) => p.nome)).toEqual([
+        'Produto 06',
+        'Produto 07',
+        'Produto 08',
+        'Produto 09',
+        'Produto 10',
+      ]);
+
+      const paginaFora = await produtoService.listar({ page: 99, limit: 5 });
+
+      expect(paginaFora.total).toBe(12);
+      expect(paginaFora.page).toBe(99);
+      expect(paginaFora.limit).toBe(5);
+      expect(paginaFora.totalPages).toBe(3);
+      expect(paginaFora.produtos).toHaveLength(0);
+      expect(paginaFora.mensagem).toBeUndefined();
     });
   });
 
@@ -280,6 +431,73 @@ describe('ProdutoService (CU03 – Manter Produto)', () => {
 
       const ativosAposReativar = await produtoService.listarAtivos();
       expect(ativosAposReativar.some((p) => p.id === criado.id)).toBe(true);
+    });
+
+    it('deve atualizar limiteMinimoEstoque de 30 para 12, preservar quando omitido e permitir zerar para 0', async () => {
+      const criado = await produtoService.criar(
+        {
+          codigo: 'LIM-UPD',
+          nome: 'Produto Atualizar Limite',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 30,
+        },
+        usuarioMock,
+      );
+      expect(criado.limiteMinimoEstoque).toBe(30);
+
+      const atualizado = await produtoService.atualizar(
+        criado.id,
+        { limiteMinimoEstoque: 12 },
+        usuarioMock,
+      );
+      expect(atualizado.limiteMinimoEstoque).toBe(12);
+
+      const buscado12 = await produtoService.buscarPorId(criado.id);
+      expect(buscado12.limiteMinimoEstoque).toBe(12);
+
+      const semAlterarLimite = await produtoService.atualizar(
+        criado.id,
+        { nome: 'Produto Atualizar Limite Renomeado' },
+        usuarioMock,
+      );
+      expect(semAlterarLimite.limiteMinimoEstoque).toBe(12);
+
+      const zerado = await produtoService.atualizar(
+        criado.id,
+        { limiteMinimoEstoque: 0 },
+        usuarioMock,
+      );
+      expect(zerado.limiteMinimoEstoque).toBe(0);
+    });
+
+    it('deve rejeitar limiteMinimoEstoque negativo na atualização com campo limiteMinimoEstoque', async () => {
+      const criado = await produtoService.criar(
+        {
+          codigo: 'LIM-UPD-NEG',
+          nome: 'Produto Limite Negativo Update',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 30,
+        },
+        usuarioMock,
+      );
+
+      let erroCapturado: unknown;
+      try {
+        await produtoService.atualizar(
+          criado.id,
+          { limiteMinimoEstoque: -1 },
+          usuarioMock,
+        );
+      } catch (err) {
+        erroCapturado = err;
+      }
+
+      expect(erroCapturado).toBeInstanceOf(BadRequestException);
+      expect((erroCapturado as BadRequestException).getResponse()).toEqual(
+        expect.objectContaining({ campo: 'limiteMinimoEstoque' }),
+      );
     });
   });
 

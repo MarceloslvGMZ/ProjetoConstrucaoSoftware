@@ -2,6 +2,10 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { apiUrl } from '../../core/api-base-url';
+import {
+  PaginacaoMetaDto,
+  aplicarParamsPaginacao,
+} from '../../shared/ui/pagination/paginacao-api';
 
 export type SituacaoProduto = 'Ativo' | 'Inativo';
 
@@ -14,6 +18,7 @@ export interface ProdutoDto {
   categoria: string;
   unidadeMedida: string;
   valorUnitario: number;
+  limiteMinimoEstoque: number;
   coeficienteConsumo: number | null;
   papelCalculo: PapelCalculoProduto | null;
   tipoAcabamento: string | null;
@@ -24,8 +29,7 @@ export interface ProdutoDto {
   atualizadoEm: string;
 }
 
-export interface ProdutosListaDto {
-  total: number;
+export interface ProdutosListaDto extends PaginacaoMetaDto {
   mensagem?: string;
   produtos: ProdutoDto[];
 }
@@ -36,6 +40,7 @@ export interface CreateProdutoPayload {
   categoria: string;
   unidadeMedida: string;
   valorUnitario: number;
+  limiteMinimoEstoque?: number;
   coeficienteConsumo?: number | null;
   papelCalculo?: PapelCalculoProduto | null;
   tipoAcabamento?: string | null;
@@ -47,6 +52,7 @@ export interface UpdateProdutoPayload {
   categoria?: string;
   unidadeMedida?: string;
   valorUnitario?: number;
+  limiteMinimoEstoque?: number;
   coeficienteConsumo?: number | null;
   papelCalculo?: PapelCalculoProduto | null;
   tipoAcabamento?: string | null;
@@ -62,12 +68,15 @@ export class ProdutosApi {
     busca?: string;
     categoria?: string;
     situacao?: SituacaoProduto;
+    page?: number;
+    limit?: number;
   }): Observable<ProdutosListaDto> {
     let params = new HttpParams();
     if (filtros.busca?.trim()) params = params.set('busca', filtros.busca.trim());
     if (filtros.categoria?.trim())
       params = params.set('categoria', filtros.categoria.trim());
     if (filtros.situacao) params = params.set('situacao', filtros.situacao);
+    params = aplicarParamsPaginacao(params, filtros);
     return this.http.get<ProdutosListaDto>(apiUrl('/produtos'), { params });
   }
 

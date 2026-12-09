@@ -1,10 +1,18 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import {
   FormBuilder,
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import {
+  Subject,
+  Subscription,
+  catchError,
+  debounceTime,
+  of,
+  switchMap,
+} from 'rxjs';
 import { mensagemErroApi } from '../../core/auth/api-error';
 import { FuncaoUsuario, SituacaoUsuario } from '../../core/auth/auth.models';
 import { statusTone } from '../../core/format';
@@ -16,6 +24,11 @@ import { Dialog } from '../../shared/ui/dialog/dialog';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { FormField } from '../../shared/ui/form-field/form-field';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
+import {
+  PAGINA_TAMANHO_PADRAO,
+  resolverPaginaAposListagem,
+} from '../../shared/ui/pagination/paginacao-api';
+import { Pagination } from '../../shared/ui/pagination/pagination';
 import { StatusBadge } from '../../shared/ui/status-badge/status-badge';
 import { UsuarioDto, UsuariosApi } from './usuarios.api';
 
@@ -33,14 +46,18 @@ import { UsuarioDto, UsuariosApi } from './usuarios.api';
     Alert,
     Dialog,
     FormField,
+    Pagination,
   ],
   templateUrl: './usuarios.page.html',
   styleUrl: './usuarios.page.css',
 })
-export class UsuariosPage implements OnInit {
+export class UsuariosPage implements OnInit, OnDestroy {
   private readonly api = inject(UsuariosApi);
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
+  private readonly filtroTexto$ = new Subject<void>();
+  private readonly busca$ = new Subject<void>();
+  private readonly subs = new Subscription();
 
   readonly carregando = signal(false);
   readonly salvando = signal(false);
@@ -48,6 +65,8 @@ export class UsuariosPage implements OnInit {
   readonly erroForm = signal<string | null>(null);
   readonly usuarios = signal<UsuarioDto[]>([]);
   readonly total = signal(0);
+  readonly pagina = signal(1);
+  readonly tamanhoPagina = PAGINA_TAMANHO_PADRAO;
   readonly filtro = signal('');
   readonly dialogAberto = signal(false);
   readonly editando = signal<UsuarioDto | null>(null);
@@ -69,27 +88,76 @@ export class UsuariosPage implements OnInit {
     if (filtroInicial?.trim()) {
       this.filtro.set(filtroInicial.trim());
     }
+
+    this.subs.add(
+      this.filtroTexto$.pipe(debounceTime(300)).subscribe(() => {
+        this.pagina.set(1);
+        this.busca$.next();
+      }),
+    );
+
+    this.subs.add(
+      this.busca$
+        .pipe(
+          switchMap(() => {
+            this.carregando.set(true);
+            this.erroLista.set(null);
+            return this.api
+              .listar({
+                filtro: this.filtro() || undefined,
+                page: this.pagina(),
+                limit: this.tamanhoPagina,
+              })
+              .pipe(
+                catchError((err) => {
+                  this.erroLista.set(mensagemErroApi(err));
+                  return of(null);
+                }),
+              );
+          }),
+        )
+        .subscribe((res) => {
+          if (!res) {
+            this.carregando.set(false);
+            return;
+          }
+          const paginaRecuada = resolverPaginaAposListagem(
+            this.pagina(),
+            res.usuarios.length,
+            res,
+          );
+          if (paginaRecuada !== null) {
+            this.pagina.set(paginaRecuada);
+            this.carregar();
+            return;
+          }
+          if (res.total === 0) {
+            this.pagina.set(1);
+          }
+          this.usuarios.set(res.usuarios);
+          this.total.set(res.total);
+          this.carregando.set(false);
+        }),
+    );
+
     this.carregar();
   }
 
+  ngOnDestroy(): void {
+    this.subs.unsubscribe();
+  }
+
   carregar(): void {
-    this.carregando.set(true);
-    this.erroLista.set(null);
-    this.api.listar(this.filtro()).subscribe({
-      next: (res) => {
-        this.usuarios.set(res.usuarios);
-        this.total.set(res.total);
-        this.carregando.set(false);
-      },
-      error: (err) => {
-        this.carregando.set(false);
-        this.erroLista.set(mensagemErroApi(err));
-      },
-    });
+    this.busca$.next();
   }
 
   onBusca(valor: string): void {
     this.filtro.set(valor);
+    this.filtroTexto$.next();
+  }
+
+  irParaPagina(pagina: number): void {
+    this.pagina.set(pagina);
     this.carregar();
   }
 

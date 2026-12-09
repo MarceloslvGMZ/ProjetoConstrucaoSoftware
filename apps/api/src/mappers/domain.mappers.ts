@@ -11,10 +11,13 @@ import {
   OrigemCalculoMateriais,
 } from '../models/calculo-materiais/calculo-materiais.model';
 import {
+  ESTOQUE_NIVEL_RECOMENDADO_PADRAO,
   ItemEstoque,
+  ItemEstoqueLote,
   MovimentacaoEstoque,
   TipoAjusteEstoque,
   TipoMovimentacaoEstoque,
+  normalizarChaveLote,
 } from '../models/estoque/estoque.model';
 import {
   ClienteOrcamento,
@@ -39,6 +42,7 @@ import { CalculoMateriaisEntity } from '../entities/calculo-materiais.entity';
 import { ComodoCalculoEntity } from '../entities/comodo-calculo.entity';
 import { ItemCalculoEntity } from '../entities/item-calculo.entity';
 import { ItemEstoqueEntity } from '../entities/item-estoque.entity';
+import { ItemEstoqueLoteEntity } from '../entities/item-estoque-lote.entity';
 import { ItemOrcamentoEntity } from '../entities/item-orcamento.entity';
 import { MaterialAgendamentoEntity } from '../entities/material-agendamento.entity';
 import { MovimentacaoEstoqueEntity } from '../entities/movimentacao-estoque.entity';
@@ -96,6 +100,7 @@ export function produtoToEntity(m: Produto): ProdutoEntity {
   e.categoria = m.categoria;
   e.unidadeMedida = m.unidadeMedida;
   e.valorUnitario = String(m.valorUnitario);
+  e.limiteMinimoEstoque = String(m.limiteMinimoEstoque);
   e.coeficienteConsumo = dec(m.coeficienteConsumo);
   e.papelCalculo = m.papelCalculo;
   e.tipoAcabamento = m.tipoAcabamento;
@@ -117,6 +122,10 @@ export function produtoToModel(
     categoria: e.categoria,
     unidadeMedida: e.unidadeMedida,
     valorUnitario: num(e.valorUnitario),
+    limiteMinimoEstoque:
+      e.limiteMinimoEstoque !== null && e.limiteMinimoEstoque !== undefined
+        ? num(e.limiteMinimoEstoque)
+        : ESTOQUE_NIVEL_RECOMENDADO_PADRAO,
     coeficienteConsumo:
       e.coeficienteConsumo === null ? null : num(e.coeficienteConsumo),
     papelCalculo: e.papelCalculo as PapelCalculoMaterial | null,
@@ -175,6 +184,29 @@ export function itemEstoqueToModel(e: ItemEstoqueEntity): ItemEstoque {
   });
 }
 
+export function itemEstoqueLoteToEntity(
+  m: ItemEstoqueLote,
+): ItemEstoqueLoteEntity {
+  const e = new ItemEstoqueLoteEntity();
+  e.produtoId = m.produtoId;
+  e.lote = normalizarChaveLote(m.lote);
+  e.quantidadeAtual = String(m.quantidadeAtual);
+  e.atualizadoEm = m.atualizadoEm;
+  return e;
+}
+
+export function itemEstoqueLoteToModel(
+  e: ItemEstoqueLoteEntity,
+): ItemEstoqueLote {
+  const loteTrim = e.lote?.trim();
+  return new ItemEstoqueLote({
+    produtoId: e.produtoId,
+    lote: loteTrim ? loteTrim : null,
+    quantidadeAtual: num(e.quantidadeAtual),
+    atualizadoEm: e.atualizadoEm,
+  });
+}
+
 export function movimentacaoToEntity(
   m: MovimentacaoEstoque,
 ): MovimentacaoEstoqueEntity {
@@ -191,6 +223,9 @@ export function movimentacaoToEntity(
   e.quantidade = String(m.quantidade);
   e.saldoAnterior = String(m.saldoAnterior);
   e.saldoPosterior = String(m.saldoPosterior);
+  e.lote = m.lote;
+  e.saldoLoteAnterior = dec(m.saldoLoteAnterior);
+  e.saldoLotePosterior = dec(m.saldoLotePosterior);
   e.data = m.data;
   e.usuarioResponsavelId = m.usuarioResponsavelId;
   e.usuarioResponsavelNome = m.usuarioResponsavelNome;
@@ -217,6 +252,15 @@ export function movimentacaoToModel(
     quantidade: num(e.quantidade),
     saldoAnterior: num(e.saldoAnterior),
     saldoPosterior: num(e.saldoPosterior),
+    lote: e.lote ?? null,
+    saldoLoteAnterior:
+      e.saldoLoteAnterior === null || e.saldoLoteAnterior === undefined
+        ? null
+        : num(e.saldoLoteAnterior),
+    saldoLotePosterior:
+      e.saldoLotePosterior === null || e.saldoLotePosterior === undefined
+        ? null
+        : num(e.saldoLotePosterior),
     data: e.data,
     usuarioResponsavelId: e.usuarioResponsavelId,
     usuarioResponsavelNome: e.usuarioResponsavelNome,
@@ -230,6 +274,7 @@ export function movimentacaoToModel(
 export function calculoToEntity(m: CalculoMateriais): CalculoMateriaisEntity {
   const e = new CalculoMateriaisEntity();
   e.id = m.id;
+  e.nome = m.nome;
   e.origem = m.origem;
   e.tipoAcabamento = m.tipoAcabamento;
   e.margemPerdaPercentual = String(m.margemPerdaPercentual);
@@ -310,6 +355,7 @@ export function calculoToModel(
 ): CalculoMateriais {
   return new CalculoMateriais({
     id: e.id,
+    nome: e.nome ?? null,
     origem: e.origem as OrigemCalculoMateriais,
     tipoAcabamento: e.tipoAcabamento,
     margemPerdaPercentual: num(e.margemPerdaPercentual),

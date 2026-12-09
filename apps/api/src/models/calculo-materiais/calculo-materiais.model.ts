@@ -81,6 +81,7 @@ export class ItemMaterialCalculado {
  */
 export class CalculoMateriais {
   id!: string;
+  nome!: string | null;
   origem!: OrigemCalculoMateriais;
   tipoAcabamento!: string;
   margemPerdaPercentual!: number;
@@ -106,6 +107,7 @@ export class CalculoMateriais {
 
   constructor(data: {
     id: string;
+    nome?: string | null;
     origem: OrigemCalculoMateriais;
     tipoAcabamento: string;
     margemPerdaPercentual: number;
@@ -124,6 +126,7 @@ export class CalculoMateriais {
     dataCalculo: Date;
   }) {
     this.id = data.id;
+    this.nome = data.nome ?? null;
     this.origem = data.origem;
     this.tipoAcabamento = data.tipoAcabamento;
     this.margemPerdaPercentual = data.margemPerdaPercentual;

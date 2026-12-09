@@ -52,7 +52,7 @@
           Situação
           <select
             [(ngModel)]="filtroSituacao"
-            (ngModelChange)="carregar()"
+            (ngModelChange)="aplicarFiltros()"
             name="filtroSituacao"
           >
             <option value="">Todas as situações</option>
@@ -63,7 +63,7 @@
         </label>
 
         <div class="week__actions">
-          <app-button type="button" (clicked)="carregar()">Filtrar</app-button>
+          <app-button type="button" (clicked)="aplicarFiltros()">Filtrar</app-button>
           @if (diaSelecionado() || filtroCliente || filtroSituacao) {
             <app-button type="button" variant="ghost" (clicked)="limparFiltros()">
               Limpar
@@ -124,6 +124,15 @@
             </li>
           }
         </ul>
+
+        @if (total() > 0) {
+          <app-pagination
+            [totalItems]="total()"
+            [pageSize]="tamanhoPagina"
+            [page]="pagina()"
+            (pageChange)="irParaPagina($event)"
+          />
+        }
       }
     </section>
   </div>

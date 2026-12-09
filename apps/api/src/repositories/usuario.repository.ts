@@ -3,6 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Repository } from 'typeorm';
 import { UsuarioEntity } from '../entities/usuario.entity';
 import { usuarioToEntity, usuarioToModel } from '../mappers/domain.mappers';
+import { normalizarPaginacao } from '../models/common/paginacao-query.dto';
+import { UsuarioFiltroDto } from '../models/usuario/usuario-filtro.dto';
 import { Usuario } from '../models/usuario/usuario.model';
 
 @Injectable()
@@ -50,6 +52,32 @@ export class UsuarioRepository {
       where: [{ nome: ILike(termo) }, { funcao: ILike(termo) }],
     });
     return rows.map(usuarioToModel);
+  }
+
+  async searchPaginado(
+    filtros?: UsuarioFiltroDto,
+  ): Promise<{ itens: Usuario[]; total: number }> {
+    const { limit, skip } = normalizarPaginacao(filtros);
+    const qb = this.repo.createQueryBuilder('u');
+
+    const termo = filtros?.filtro?.trim();
+    if (termo) {
+      qb.andWhere(
+        '(LOWER(u.nome) LIKE LOWER(:termo) OR LOWER(u.funcao) LIKE LOWER(:termo))',
+        { termo: `%${termo}%` },
+      );
+    }
+
+    qb.orderBy('u.nome', 'ASC')
+      .addOrderBy('u.id', 'ASC')
+      .skip(skip)
+      .take(limit);
+
+    const [rows, total] = await qb.getManyAndCount();
+    return {
+      itens: rows.map(usuarioToModel),
+      total,
+    };
   }
 
   async update(usuario: Usuario): Promise<Usuario> {

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, ILike, Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 import { ProdutoEntity } from '../entities/produto.entity';
 import { ProdutoHistoricoEntity } from '../entities/produto-historico.entity';
 import {
@@ -9,6 +9,7 @@ import {
   produtoToEntity,
   produtoToModel,
 } from '../mappers/domain.mappers';
+import { normalizarPaginacao } from '../models/common/paginacao-query.dto';
 import { ProdutoFiltroDto } from '../models/produto/produto-filtro.dto';
 import { Produto, ProdutoAuditLog } from '../models/produto/produto.model';
 
@@ -42,6 +43,10 @@ export class ProdutoRepository {
     return Promise.all(rows.map((r) => this.withHistorico(r)));
   }
 
+  async count(): Promise<number> {
+    return this.repo.count();
+  }
+
   async findById(id: string): Promise<Produto | undefined> {
     const row = await this.repo.findOne({ where: { id } });
     return row ? this.withHistorico(row) : undefined;
@@ -65,31 +70,58 @@ export class ProdutoRepository {
     return row ? this.withHistorico(row) : undefined;
   }
 
+  private criarQueryBusca(
+    filtros?: ProdutoFiltroDto,
+  ): SelectQueryBuilder<ProdutoEntity> {
+    const qb = this.repo.createQueryBuilder('p');
+    if (!filtros) {
+      return qb;
+    }
+
+    const termoBusca = filtros.busca?.trim();
+    if (termoBusca) {
+      qb.andWhere('(p.nome ILIKE :busca OR p.codigo ILIKE :busca)', {
+        busca: `%${termoBusca}%`,
+      });
+    }
+
+    const categoriaFiltro = filtros.categoria?.trim();
+    if (categoriaFiltro) {
+      qb.andWhere('p.categoria ILIKE :categoria', {
+        categoria: categoriaFiltro,
+      });
+    }
+
+    if (filtros.situacao) {
+      qb.andWhere('p.situacao = :situacao', { situacao: filtros.situacao });
+    }
+
+    return qb;
+  }
+
   async search(filtros?: ProdutoFiltroDto): Promise<Produto[]> {
     if (!filtros) {
       return this.findAll();
     }
 
-    const where: FindOptionsWhere<ProdutoEntity>[] = [];
-    const termoBusca = filtros.busca?.trim();
-    const categoriaFiltro = filtros.categoria?.trim();
-
-    if (termoBusca) {
-      const base: FindOptionsWhere<ProdutoEntity> = {};
-      if (filtros.situacao) base.situacao = filtros.situacao;
-      if (categoriaFiltro) base.categoria = ILike(categoriaFiltro);
-
-      where.push({ ...base, nome: ILike(`%${termoBusca}%`) });
-      where.push({ ...base, codigo: ILike(`%${termoBusca}%`) });
-    } else {
-      const base: FindOptionsWhere<ProdutoEntity> = {};
-      if (filtros.situacao) base.situacao = filtros.situacao;
-      if (categoriaFiltro) base.categoria = ILike(categoriaFiltro);
-      where.push(base);
-    }
-
-    const rows = await this.repo.find({ where });
+    const rows = await this.criarQueryBusca(filtros).getMany();
     return Promise.all(rows.map((r) => this.withHistorico(r)));
+  }
+
+  async searchPaginado(
+    filtros?: ProdutoFiltroDto,
+  ): Promise<{ itens: Produto[]; total: number }> {
+    const { limit, skip } = normalizarPaginacao(filtros);
+    const qb = this.criarQueryBusca(filtros);
+
+    qb.orderBy('p.nome', 'ASC')
+      .addOrderBy('p.id', 'ASC')
+      .skip(skip)
+      .take(limit);
+
+    const [rows, total] = await qb.getManyAndCount();
+    const itens = await Promise.all(rows.map((r) => this.withHistorico(r)));
+    return { itens, total };
   }
 
   async update(produto: Produto): Promise<Produto> {

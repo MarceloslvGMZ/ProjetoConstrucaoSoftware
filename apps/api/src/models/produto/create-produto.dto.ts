@@ -59,6 +59,18 @@ export class CreateProdutoDto {
   valorUnitario!: number;
 
   @ApiPropertyOptional({
+    example: 30,
+    description:
+      'Limite mínimo recomendado de estoque para alerta de estoque baixo (padrão 30, não pode ser negativo)',
+    minimum: 0,
+    default: 30,
+  })
+  @IsOptional()
+  @IsNumber({}, { message: 'Limite mínimo de estoque deve ser numérico' })
+  @Min(0, { message: 'O limite mínimo de estoque não pode ser negativo' })
+  limiteMinimoEstoque?: number;
+
+  @ApiPropertyOptional({
     example: 0.85,
     description:
       'Coeficiente de consumo utilizado pelo cálculo padrão de materiais (opcional, não pode ser negativo — RN02). Para REGUA/EMENDA/KIT: unidades por m²; para CANTONEIRA: unidades por metro de perímetro.',
