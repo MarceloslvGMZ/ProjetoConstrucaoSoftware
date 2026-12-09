@@ -277,4 +277,41 @@ describe('OrcamentoService (CU06 – Emitir Orçamento)', () => {
       );
     });
   });
+
+  describe('listar com paginação', () => {
+    it('pagina orçamentos ordenados por numero DESC e retorna metadados corretos', async () => {
+      for (let i = 1; i <= 3; i += 1) {
+        await service.criar(
+          {
+            calculoMateriaisId: 'calc-pvc-001',
+            cliente: {
+              nome: `Cliente ${i}`,
+              telefone: '(11) 98888-7777',
+              enderecoObra: `Rua ${i}, 100`,
+            },
+            valorMaoDeObra: 400 + i * 50,
+          },
+          usuarioMock,
+        );
+      }
+
+      const pagina1 = await service.listar({ page: 1, limit: 2 });
+
+      expect(pagina1.total).toBe(3);
+      expect(pagina1.page).toBe(1);
+      expect(pagina1.limit).toBe(2);
+      expect(pagina1.totalPages).toBe(2);
+      expect(pagina1.orcamentos).toHaveLength(2);
+      expect(pagina1.orcamentos.map((o) => o.numero)).toEqual([1003, 1002]);
+
+      const pagina2 = await service.listar({ page: 2, limit: 2 });
+
+      expect(pagina2.total).toBe(3);
+      expect(pagina2.page).toBe(2);
+      expect(pagina2.limit).toBe(2);
+      expect(pagina2.totalPages).toBe(2);
+      expect(pagina2.orcamentos).toHaveLength(1);
+      expect(pagina2.orcamentos[0].numero).toBe(1001);
+    });
+  });
 });

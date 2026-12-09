@@ -5,6 +5,7 @@
 import { AgendamentoFiltroDto } from '../../src/models/agenda/agendamento-filtro.dto';
 import { Agendamento } from '../../src/models/agenda/agendamento.model';
 import { CalculoMateriais } from '../../src/models/calculo-materiais/calculo-materiais.model';
+import { normalizarPaginacao } from '../../src/models/common/paginacao-query.dto';
 import {
   ItemEstoque,
   MovimentacaoEstoque,
@@ -17,6 +18,7 @@ import {
   Produto,
   ProdutoAuditLog,
 } from '../../src/models/produto/produto.model';
+import { UsuarioFiltroDto } from '../../src/models/usuario/usuario-filtro.dto';
 import { Usuario } from '../../src/models/usuario/usuario.model';
 
 export class FakeUsuarioRepository {
@@ -57,6 +59,21 @@ export class FakeUsuarioRepository {
           u.funcao.toLowerCase().includes(termo),
       ),
     );
+  }
+
+  async searchPaginado(
+    filtros?: UsuarioFiltroDto,
+  ): Promise<{ itens: Usuario[]; total: number }> {
+    const { limit, skip } = normalizarPaginacao(filtros);
+    const filtrados = await this.search(filtros?.filtro);
+    const ordenados = [...filtrados].sort((a, b) => {
+      const cmp = a.nome.localeCompare(b.nome, 'pt-BR');
+      return cmp !== 0 ? cmp : a.id.localeCompare(b.id);
+    });
+    return {
+      itens: ordenados.slice(skip, skip + limit),
+      total: ordenados.length,
+    };
   }
 
   update(usuario: Usuario): Promise<Usuario> {
@@ -339,6 +356,21 @@ export class FakeOrcamentoRepository {
     );
   }
 
+  async searchPaginado(
+    filtros?: OrcamentoFiltroDto,
+  ): Promise<{ itens: Orcamento[]; total: number }> {
+    const { limit, skip } = normalizarPaginacao(filtros);
+    const filtrados = await this.search(filtros);
+    const ordenados = [...filtrados].sort((a, b) => {
+      const diff = b.numero - a.numero;
+      return diff !== 0 ? diff : b.id.localeCompare(a.id);
+    });
+    return {
+      itens: ordenados.slice(skip, skip + limit),
+      total: ordenados.length,
+    };
+  }
+
   update(orcamento: Orcamento): Promise<Orcamento> {
     const i = this.orcamentos.findIndex((o) => o.id === orcamento.id);
     if (i === -1) {
@@ -409,6 +441,21 @@ export class FakeAgendamentoRepository {
         return true;
       }),
     );
+  }
+
+  async searchPaginado(
+    filtros?: AgendamentoFiltroDto,
+  ): Promise<{ itens: Agendamento[]; total: number }> {
+    const { limit, skip } = normalizarPaginacao(filtros);
+    const filtrados = await this.search(filtros);
+    const ordenados = [...filtrados].sort((a, b) => {
+      const diff = a.dataInicio.getTime() - b.dataInicio.getTime();
+      return diff !== 0 ? diff : a.id.localeCompare(b.id);
+    });
+    return {
+      itens: ordenados.slice(skip, skip + limit),
+      total: ordenados.length,
+    };
   }
 
   update(agendamento: Agendamento): Promise<Agendamento> {

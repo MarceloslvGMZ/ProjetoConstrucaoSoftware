@@ -7,8 +7,14 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'crypto';
+import {
+  PaginacaoMeta,
+  calcularPaginacao,
+  normalizarPaginacao,
+} from '../models/common/paginacao-query.dto';
 import { CreateUsuarioDto } from '../models/usuario/create-usuario.dto';
 import { UpdateUsuarioDto } from '../models/usuario/update-usuario.dto';
+import { UsuarioFiltroDto } from '../models/usuario/usuario-filtro.dto';
 import { UsuarioResponseDto } from '../models/usuario/usuario-response.dto';
 import {
   FuncaoUsuario,
@@ -74,16 +80,17 @@ export class UsuarioService implements OnModuleInit {
     return UsuarioResponseDto.fromModel(criado);
   }
 
-  async listar(filtro?: string): Promise<{
-    total: number;
-    usuarios: UsuarioResponseDto[];
-  }> {
-    const usuarios = await this.usuarioRepository.search(filtro);
+  async listar(
+    filtros?: UsuarioFiltroDto | string,
+  ): Promise<PaginacaoMeta & { usuarios: UsuarioResponseDto[] }> {
+    const filtroNormalizado: UsuarioFiltroDto =
+      typeof filtros === 'string' ? { filtro: filtros } : (filtros ?? {});
+    const { page, limit } = normalizarPaginacao(filtroNormalizado);
+    const { itens, total } =
+      await this.usuarioRepository.searchPaginado(filtroNormalizado);
     return {
-      total: usuarios.length,
-      usuarios: usuarios.map((usuario) =>
-        UsuarioResponseDto.fromModel(usuario),
-      ),
+      ...calcularPaginacao(total, page, limit),
+      usuarios: itens.map((usuario) => UsuarioResponseDto.fromModel(usuario)),
     };
   }
 

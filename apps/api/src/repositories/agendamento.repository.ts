@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 import { AgendamentoEntity } from '../entities/agendamento.entity';
 import { MaterialAgendamentoEntity } from '../entities/material-agendamento.entity';
 import {
@@ -10,6 +10,7 @@ import {
 } from '../mappers/domain.mappers';
 import { AgendamentoFiltroDto } from '../models/agenda/agendamento-filtro.dto';
 import { Agendamento } from '../models/agenda/agendamento.model';
+import { normalizarPaginacao } from '../models/common/paginacao-query.dto';
 
 @Injectable()
 export class AgendamentoRepository {
@@ -61,12 +62,14 @@ export class AgendamentoRepository {
     return row ? this.hydrate(row) : undefined;
   }
 
-  async search(filtros?: AgendamentoFiltroDto): Promise<Agendamento[]> {
-    if (!filtros) {
-      return this.findAll();
-    }
-
+  private criarQueryBusca(
+    filtros?: AgendamentoFiltroDto,
+  ): SelectQueryBuilder<AgendamentoEntity> {
     const qb = this.repo.createQueryBuilder('a');
+
+    if (!filtros) {
+      return qb;
+    }
 
     if (filtros.cliente?.trim()) {
       qb.andWhere('LOWER(a.cliente_nome) LIKE LOWER(:cliente)', {
@@ -82,10 +85,13 @@ export class AgendamentoRepository {
       const inicioDia = this.parseInicioDia(filtros.data);
       const fimDia = this.parseFimDia(filtros.data);
       if (inicioDia && fimDia) {
-        qb.andWhere('a.data_inicio >= :inicioDia AND a.data_inicio <= :fimDia', {
-          inicioDia,
-          fimDia,
-        });
+        qb.andWhere(
+          'a.data_inicio >= :inicioDia AND a.data_inicio <= :fimDia',
+          {
+            inicioDia,
+            fimDia,
+          },
+        );
       }
     }
 
@@ -103,10 +109,35 @@ export class AgendamentoRepository {
       }
     }
 
+    return qb;
+  }
+
+  async search(filtros?: AgendamentoFiltroDto): Promise<Agendamento[]> {
+    if (!filtros) {
+      return this.findAll();
+    }
+
+    const qb = this.criarQueryBusca(filtros);
     qb.orderBy('a.data_inicio', 'ASC');
 
     const rows = await qb.getMany();
     return Promise.all(rows.map((r) => this.hydrate(r)));
+  }
+
+  async searchPaginado(
+    filtros?: AgendamentoFiltroDto,
+  ): Promise<{ itens: Agendamento[]; total: number }> {
+    const { limit, skip } = normalizarPaginacao(filtros);
+    const qb = this.criarQueryBusca(filtros);
+
+    qb.orderBy('a.data_inicio', 'ASC')
+      .addOrderBy('a.id', 'ASC')
+      .skip(skip)
+      .take(limit);
+
+    const [rows, total] = await qb.getManyAndCount();
+    const itens = await Promise.all(rows.map((r) => this.hydrate(r)));
+    return { itens, total };
   }
 
   private parseInicioDia(valor: string): Date | null {

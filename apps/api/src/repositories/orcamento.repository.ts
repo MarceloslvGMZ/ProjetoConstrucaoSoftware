@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 import { ItemOrcamentoEntity } from '../entities/item-orcamento.entity';
 import { OrcamentoEntity } from '../entities/orcamento.entity';
 import { OrcamentoHistoricoEntity } from '../entities/orcamento-historico.entity';
@@ -10,6 +10,7 @@ import {
   orcamentoToEntity,
   orcamentoToModel,
 } from '../mappers/domain.mappers';
+import { normalizarPaginacao } from '../models/common/paginacao-query.dto';
 import { OrcamentoFiltroDto } from '../models/orcamento/orcamento-filtro.dto';
 import { Orcamento } from '../models/orcamento/orcamento.model';
 
@@ -85,12 +86,14 @@ export class OrcamentoRepository {
     return row ? this.hydrate(row) : undefined;
   }
 
-  async search(filtros?: OrcamentoFiltroDto): Promise<Orcamento[]> {
-    if (!filtros) {
-      return this.findAll();
-    }
-
+  private criarQueryBusca(
+    filtros?: OrcamentoFiltroDto,
+  ): SelectQueryBuilder<OrcamentoEntity> {
     const qb = this.repo.createQueryBuilder('o');
+
+    if (!filtros) {
+      return qb;
+    }
 
     if (filtros.numero !== undefined) {
       qb.andWhere('o.numero = :numero', { numero: filtros.numero });
@@ -124,8 +127,33 @@ export class OrcamentoRepository {
       }
     }
 
+    return qb;
+  }
+
+  async search(filtros?: OrcamentoFiltroDto): Promise<Orcamento[]> {
+    if (!filtros) {
+      return this.findAll();
+    }
+
+    const qb = this.criarQueryBusca(filtros);
     const rows = await qb.getMany();
     return Promise.all(rows.map((r) => this.hydrate(r)));
+  }
+
+  async searchPaginado(
+    filtros?: OrcamentoFiltroDto,
+  ): Promise<{ itens: Orcamento[]; total: number }> {
+    const { limit, skip } = normalizarPaginacao(filtros);
+    const qb = this.criarQueryBusca(filtros);
+
+    qb.orderBy('o.numero', 'DESC')
+      .addOrderBy('o.id', 'DESC')
+      .skip(skip)
+      .take(limit);
+
+    const [rows, total] = await qb.getManyAndCount();
+    const itens = await Promise.all(rows.map((r) => this.hydrate(r)));
+    return { itens, total };
   }
 
   private parseInicioDia(valor: string): Date | null {
