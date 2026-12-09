@@ -21,6 +21,15 @@ export class ProdutoEntity {
   valorUnitario!: string;
 
   @Column({
+    name: 'limite_minimo_estoque',
+    type: 'decimal',
+    precision: 12,
+    scale: 3,
+    default: 30,
+  })
+  limiteMinimoEstoque!: string;
+
+  @Column({
     name: 'coeficiente_consumo',
     type: 'decimal',
     precision: 12,

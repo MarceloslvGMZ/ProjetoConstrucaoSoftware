@@ -59,6 +59,13 @@ export class ProdutoResponseDto {
   @ApiProperty({ example: 35.0 })
   valorUnitario!: number;
 
+  @ApiProperty({
+    example: 30,
+    description:
+      'Limite mínimo recomendado de estoque configurado para o produto',
+  })
+  limiteMinimoEstoque!: number;
+
   @ApiPropertyOptional({ example: 0.85, nullable: true })
   coeficienteConsumo!: number | null;
 
@@ -103,6 +110,7 @@ export class ProdutoResponseDto {
     dto.categoria = produto.categoria;
     dto.unidadeMedida = produto.unidadeMedida;
     dto.valorUnitario = produto.valorUnitario;
+    dto.limiteMinimoEstoque = produto.limiteMinimoEstoque;
     dto.coeficienteConsumo = produto.coeficienteConsumo;
     dto.papelCalculo = produto.papelCalculo;
     dto.tipoAcabamento = produto.tipoAcabamento;

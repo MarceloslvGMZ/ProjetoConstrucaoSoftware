@@ -7,6 +7,11 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import {
+  PaginacaoMeta,
+  calcularPaginacao,
+  normalizarPaginacao,
+} from '../models/common/paginacao-query.dto';
 import { CreateProdutoDto } from '../models/produto/create-produto.dto';
 import { ProdutoFiltroDto } from '../models/produto/produto-filtro.dto';
 import {
@@ -41,7 +46,11 @@ export class ProdutoService {
     dto: CreateProdutoDto,
     usuario: UsuarioAutenticado,
   ): Promise<ProdutoResponseDto> {
-    this.validarValoresNumericos(dto.valorUnitario, dto.coeficienteConsumo);
+    this.validarValoresNumericos(
+      dto.valorUnitario,
+      dto.coeficienteConsumo,
+      dto.limiteMinimoEstoque,
+    );
     this.validarCamposCalculo(
       dto.papelCalculo,
       dto.tipoAcabamento,
@@ -95,6 +104,7 @@ export class ProdutoService {
       categoria: dto.categoria.trim(),
       unidadeMedida: dto.unidadeMedida.trim(),
       valorUnitario: dto.valorUnitario,
+      limiteMinimoEstoque: dto.limiteMinimoEstoque,
       coeficienteConsumo:
         dto.coeficienteConsumo !== undefined ? dto.coeficienteConsumo : null,
       papelCalculo: dto.papelCalculo !== undefined ? dto.papelCalculo : null,
@@ -118,33 +128,31 @@ export class ProdutoService {
     return ProdutoResponseDto.fromModel(salvo, 0);
   }
 
-  async listar(filtros?: ProdutoFiltroDto): Promise<{
-    total: number;
-    mensagem?: string;
-    produtos: ProdutoResponseDto[];
-  }> {
-    const todos = await this.produtoRepository.findAll();
-    if (todos.length === 0) {
-      // UC01 FA1: Não há produtos cadastrados
-      return {
-        total: 0,
-        mensagem: 'Nenhum produto cadastrado',
-        produtos: [],
-      };
+  async listar(filtros?: ProdutoFiltroDto): Promise<
+    PaginacaoMeta & {
+      mensagem?: string;
+      produtos: ProdutoResponseDto[];
     }
+  > {
+    const { page, limit } = normalizarPaginacao(filtros);
+    const { itens, total } =
+      await this.produtoRepository.searchPaginado(filtros);
 
-    const filtrados = await this.produtoRepository.search(filtros);
-    if (filtrados.length === 0) {
-      // UC01 FA2: Nenhum produto atende à busca/filtros
+    if (total === 0) {
+      const totalCatalogo = await this.produtoRepository.count();
+      // UC01 FA1: Não há produtos cadastrados / UC01 FA2: Nenhum produto atende à busca/filtros
       return {
-        total: 0,
-        mensagem: 'Nenhum produto encontrado',
+        ...calcularPaginacao(0, page, limit),
+        mensagem:
+          totalCatalogo === 0
+            ? 'Nenhum produto cadastrado'
+            : 'Nenhum produto encontrado',
         produtos: [],
       };
     }
 
     const produtosComSaldo = await Promise.all(
-      filtrados.map(async (produto) => {
+      itens.map(async (produto) => {
         const saldo = await this.estoqueRepository.obterSaldoPorProdutoId(
           produto.id,
         );
@@ -156,7 +164,7 @@ export class ProdutoService {
     );
 
     return {
-      total: produtosComSaldo.length,
+      ...calcularPaginacao(total, page, limit),
       produtos: produtosComSaldo,
     };
   }
@@ -205,7 +213,11 @@ export class ProdutoService {
   ): Promise<ProdutoResponseDto> {
     const produto = await this.buscarModeloPorId(id);
 
-    this.validarValoresNumericos(dto.valorUnitario, dto.coeficienteConsumo);
+    this.validarValoresNumericos(
+      dto.valorUnitario,
+      dto.coeficienteConsumo,
+      dto.limiteMinimoEstoque,
+    );
 
     const papelEfetivo =
       dto.papelCalculo !== undefined ? dto.papelCalculo : produto.papelCalculo;
@@ -272,6 +284,13 @@ export class ProdutoService {
     // RN05: A alteração do valor unitário vale apenas para usos futuros
     if (dto.valorUnitario !== undefined) {
       produto.valorUnitario = dto.valorUnitario;
+    }
+
+    if (
+      dto.limiteMinimoEstoque !== undefined &&
+      dto.limiteMinimoEstoque !== null
+    ) {
+      produto.limiteMinimoEstoque = dto.limiteMinimoEstoque;
     }
 
     if (dto.coeficienteConsumo !== undefined) {
@@ -384,6 +403,7 @@ export class ProdutoService {
   private validarValoresNumericos(
     valorUnitario?: number,
     coeficienteConsumo?: number | null,
+    limiteMinimoEstoque?: number,
   ): void {
     // RN02: O valor unitário deve ser maior que zero
     if (valorUnitario !== undefined && valorUnitario <= 0) {
@@ -402,6 +422,17 @@ export class ProdutoService {
       throw new BadRequestException({
         campo: 'coeficienteConsumo',
         motivo: 'O coeficiente de consumo não pode ser negativo',
+      });
+    }
+
+    if (
+      limiteMinimoEstoque !== undefined &&
+      limiteMinimoEstoque !== null &&
+      (!Number.isFinite(limiteMinimoEstoque) || limiteMinimoEstoque < 0)
+    ) {
+      throw new BadRequestException({
+        campo: 'limiteMinimoEstoque',
+        motivo: 'O limite mínimo de estoque não pode ser negativo',
       });
     }
   }

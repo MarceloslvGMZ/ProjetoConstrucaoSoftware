@@ -11,6 +11,7 @@ import {
   OrigemCalculoMateriais,
 } from '../models/calculo-materiais/calculo-materiais.model';
 import {
+  ESTOQUE_NIVEL_RECOMENDADO_PADRAO,
   ItemEstoque,
   MovimentacaoEstoque,
   TipoAjusteEstoque,
@@ -96,6 +97,7 @@ export function produtoToEntity(m: Produto): ProdutoEntity {
   e.categoria = m.categoria;
   e.unidadeMedida = m.unidadeMedida;
   e.valorUnitario = String(m.valorUnitario);
+  e.limiteMinimoEstoque = String(m.limiteMinimoEstoque);
   e.coeficienteConsumo = dec(m.coeficienteConsumo);
   e.papelCalculo = m.papelCalculo;
   e.tipoAcabamento = m.tipoAcabamento;
@@ -117,6 +119,10 @@ export function produtoToModel(
     categoria: e.categoria,
     unidadeMedida: e.unidadeMedida,
     valorUnitario: num(e.valorUnitario),
+    limiteMinimoEstoque:
+      e.limiteMinimoEstoque !== null && e.limiteMinimoEstoque !== undefined
+        ? num(e.limiteMinimoEstoque)
+        : ESTOQUE_NIVEL_RECOMENDADO_PADRAO,
     coeficienteConsumo:
       e.coeficienteConsumo === null ? null : num(e.coeficienteConsumo),
     papelCalculo: e.papelCalculo as PapelCalculoMaterial | null,

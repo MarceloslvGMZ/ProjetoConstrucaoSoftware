@@ -99,6 +99,10 @@ export class FakeProdutoRepository {
     return Promise.resolve([...this.produtos]);
   }
 
+  count(): Promise<number> {
+    return Promise.resolve(this.produtos.length);
+  }
+
   findById(id: string): Promise<Produto | undefined> {
     return Promise.resolve(this.produtos.find((p) => p.id === id));
   }
@@ -136,6 +140,21 @@ export class FakeProdutoRepository {
         return true;
       }),
     );
+  }
+
+  async searchPaginado(
+    filtros?: ProdutoFiltroDto,
+  ): Promise<{ itens: Produto[]; total: number }> {
+    const { limit, skip } = normalizarPaginacao(filtros);
+    const filtrados = await this.search(filtros);
+    const ordenados = [...filtrados].sort((a, b) => {
+      const cmp = a.nome.localeCompare(b.nome, 'pt-BR');
+      return cmp !== 0 ? cmp : a.id.localeCompare(b.id);
+    });
+    return {
+      itens: ordenados.slice(skip, skip + limit),
+      total: ordenados.length,
+    };
   }
 
   update(produto: Produto): Promise<Produto> {

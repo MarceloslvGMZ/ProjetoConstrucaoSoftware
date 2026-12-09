@@ -1,3 +1,5 @@
+import { ESTOQUE_NIVEL_RECOMENDADO_PADRAO } from '../estoque/estoque.model';
+
 /**
  * Situação cadastral do produto no catálogo (CU03 – RN04).
  */
@@ -63,6 +65,7 @@ export class Produto {
   categoria!: string;
   unidadeMedida!: string;
   valorUnitario!: number;
+  limiteMinimoEstoque!: number;
   coeficienteConsumo!: number | null;
   /**
    * Papel nas fórmulas do CU05. Null = produto não participa do cálculo automático.
@@ -86,6 +89,7 @@ export class Produto {
     categoria: string;
     unidadeMedida: string;
     valorUnitario: number;
+    limiteMinimoEstoque?: number;
     coeficienteConsumo?: number | null;
     papelCalculo?: PapelCalculoMaterial | null;
     tipoAcabamento?: string | null;
@@ -101,6 +105,11 @@ export class Produto {
     this.categoria = data.categoria;
     this.unidadeMedida = data.unidadeMedida;
     this.valorUnitario = data.valorUnitario;
+    this.limiteMinimoEstoque =
+      data.limiteMinimoEstoque !== undefined &&
+      data.limiteMinimoEstoque !== null
+        ? data.limiteMinimoEstoque
+        : ESTOQUE_NIVEL_RECOMENDADO_PADRAO;
     this.coeficienteConsumo =
       data.coeficienteConsumo !== undefined ? data.coeficienteConsumo : null;
     this.papelCalculo =
