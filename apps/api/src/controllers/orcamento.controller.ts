@@ -23,6 +23,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import { BuscaSeletorQueryDto } from '../models/common/busca-seletor-query.dto';
 import { CreateOrcamentoDto } from '../models/orcamento/create-orcamento.dto';
 import { OrcamentoFiltroDto } from '../models/orcamento/orcamento-filtro.dto';
 import { OrcamentoResponseDto } from '../models/orcamento/orcamento-response.dto';
@@ -70,11 +71,14 @@ export class OrcamentoController {
   @ApiOperation({
     summary: 'Listar orçamentos aprovados disponíveis para agendamento',
     description:
-      'Utilizado pelo Caso de Uso 07 (Manter Agenda) para carregar orçamentos aptos a agendamento.',
+      'Utilizado pelo Caso de Uso 07 (Manter Agenda) para carregar orçamentos aptos a agendamento com busca e limite.',
   })
-  @ApiOkResponse({ type: [OrcamentoResponseDto] })
-  listarAprovadosParaAgendamento() {
-    return this.orcamentoService.listarAprovadosParaAgendamento();
+  @ApiOkResponse({
+    description:
+      'Listagem de orçamentos aprovados para seletor com itens, total e limit',
+  })
+  listarAprovadosParaAgendamento(@Query() filtros: BuscaSeletorQueryDto) {
+    return this.orcamentoService.listarAprovadosParaAgendamento(filtros);
   }
 
   @Get(':id')

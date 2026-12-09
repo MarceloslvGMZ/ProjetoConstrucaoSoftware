@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, SelectQueryBuilder } from 'typeorm';
+import { In, Repository, SelectQueryBuilder } from 'typeorm';
 import { ItemOrcamentoEntity } from '../entities/item-orcamento.entity';
 import { OrcamentoEntity } from '../entities/orcamento.entity';
 import { OrcamentoHistoricoEntity } from '../entities/orcamento-historico.entity';
@@ -10,9 +10,16 @@ import {
   orcamentoToEntity,
   orcamentoToModel,
 } from '../mappers/domain.mappers';
+import {
+  BuscaSeletorQueryDto,
+  normalizarBuscaSeletor,
+} from '../models/common/busca-seletor-query.dto';
 import { normalizarPaginacao } from '../models/common/paginacao-query.dto';
 import { OrcamentoFiltroDto } from '../models/orcamento/orcamento-filtro.dto';
-import { Orcamento } from '../models/orcamento/orcamento.model';
+import {
+  Orcamento,
+  SituacaoOrcamento,
+} from '../models/orcamento/orcamento.model';
 
 @Injectable()
 export class OrcamentoRepository {
@@ -25,15 +32,41 @@ export class OrcamentoRepository {
     private readonly historicoRepo: Repository<OrcamentoHistoricoEntity>,
   ) {}
 
-  private async hydrate(entity: OrcamentoEntity): Promise<Orcamento> {
+  private async hydrateMany(rows: OrcamentoEntity[]): Promise<Orcamento[]> {
+    if (rows.length === 0) {
+      return [];
+    }
+
+    const ids = rows.map((r) => r.id);
     const [itens, historico] = await Promise.all([
-      this.itemRepo.find({ where: { orcamentoId: entity.id } }),
+      this.itemRepo.find({ where: { orcamentoId: In(ids) } }),
       this.historicoRepo.find({
-        where: { orcamentoId: entity.id },
+        where: { orcamentoId: In(ids) },
         order: { dataHora: 'ASC' },
       }),
     ]);
-    return orcamentoToModel(entity, itens, historico);
+
+    const itensPorOrcamento = new Map<string, ItemOrcamentoEntity[]>();
+    for (const item of itens) {
+      const lista = itensPorOrcamento.get(item.orcamentoId) ?? [];
+      lista.push(item);
+      itensPorOrcamento.set(item.orcamentoId, lista);
+    }
+
+    const historicoPorOrcamento = new Map<string, OrcamentoHistoricoEntity[]>();
+    for (const log of historico) {
+      const lista = historicoPorOrcamento.get(log.orcamentoId) ?? [];
+      lista.push(log);
+      historicoPorOrcamento.set(log.orcamentoId, lista);
+    }
+
+    return rows.map((row) =>
+      orcamentoToModel(
+        row,
+        itensPorOrcamento.get(row.id) ?? [],
+        historicoPorOrcamento.get(row.id) ?? [],
+      ),
+    );
   }
 
   private async persistChildren(orcamento: Orcamento): Promise<void> {
@@ -68,22 +101,31 @@ export class OrcamentoRepository {
   async create(orcamento: Orcamento): Promise<Orcamento> {
     const saved = await this.repo.save(orcamentoToEntity(orcamento));
     await this.persistChildren(orcamento);
-    return this.hydrate(saved);
+    const [hydrated] = await this.hydrateMany([saved]);
+    return hydrated;
   }
 
   async findAll(): Promise<Orcamento[]> {
     const rows = await this.repo.find();
-    return Promise.all(rows.map((r) => this.hydrate(r)));
+    return this.hydrateMany(rows);
   }
 
   async findById(id: string): Promise<Orcamento | undefined> {
     const row = await this.repo.findOne({ where: { id } });
-    return row ? this.hydrate(row) : undefined;
+    if (!row) {
+      return undefined;
+    }
+    const [hydrated] = await this.hydrateMany([row]);
+    return hydrated;
   }
 
   async findByNumero(numero: number): Promise<Orcamento | undefined> {
     const row = await this.repo.findOne({ where: { numero } });
-    return row ? this.hydrate(row) : undefined;
+    if (!row) {
+      return undefined;
+    }
+    const [hydrated] = await this.hydrateMany([row]);
+    return hydrated;
   }
 
   private criarQueryBusca(
@@ -137,7 +179,7 @@ export class OrcamentoRepository {
 
     const qb = this.criarQueryBusca(filtros);
     const rows = await qb.getMany();
-    return Promise.all(rows.map((r) => this.hydrate(r)));
+    return this.hydrateMany(rows);
   }
 
   async searchPaginado(
@@ -152,7 +194,39 @@ export class OrcamentoRepository {
       .take(limit);
 
     const [rows, total] = await qb.getManyAndCount();
-    const itens = await Promise.all(rows.map((r) => this.hydrate(r)));
+    const itens = await this.hydrateMany(rows);
+    return { itens, total };
+  }
+
+  async buscarAprovadosParaAgendamento(
+    filtros?: BuscaSeletorQueryDto,
+  ): Promise<{ itens: Orcamento[]; total: number }> {
+    const { busca, limit } = normalizarBuscaSeletor(filtros);
+    const qb = this.repo
+      .createQueryBuilder('o')
+      .where('o.situacao = :situacao', {
+        situacao: SituacaoOrcamento.APROVADO,
+      })
+      .andWhere('o.possui_agendamento = false');
+
+    if (busca) {
+      const termoNumero = busca.replace(/^#?(?:orc-)?/i, '').trim();
+      const buscaNumero =
+        termoNumero.length > 0 ? `%${termoNumero}%` : `%${busca}%`;
+
+      qb.andWhere(
+        '(o.cliente_nome ILIKE :busca OR CAST(o.numero AS TEXT) ILIKE :buscaNumero OR o.tipo_servico ILIKE :busca OR o.cliente_endereco_obra ILIKE :busca)',
+        {
+          busca: `%${busca}%`,
+          buscaNumero,
+        },
+      );
+    }
+
+    qb.orderBy('o.numero', 'DESC').addOrderBy('o.id', 'DESC').take(limit);
+
+    const [rows, total] = await qb.getManyAndCount();
+    const itens = await this.hydrateMany(rows);
     return { itens, total };
   }
 
@@ -181,7 +255,8 @@ export class OrcamentoRepository {
     }
     const saved = await this.repo.save(orcamentoToEntity(orcamento));
     await this.persistChildren(orcamento);
-    return this.hydrate(saved);
+    const [hydrated] = await this.hydrateMany([saved]);
+    return hydrated;
   }
 
   async delete(id: string): Promise<void> {

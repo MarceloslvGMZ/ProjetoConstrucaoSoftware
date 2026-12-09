@@ -11,6 +11,10 @@ import {
 import { AgendamentoFiltroDto } from '../../src/models/agenda/agendamento-filtro.dto';
 import { Agendamento } from '../../src/models/agenda/agendamento.model';
 import { CalculoMateriais } from '../../src/models/calculo-materiais/calculo-materiais.model';
+import {
+  BuscaSeletorQueryDto,
+  normalizarBuscaSeletor,
+} from '../../src/models/common/busca-seletor-query.dto';
 import { normalizarPaginacao } from '../../src/models/common/paginacao-query.dto';
 import {
   OpcaoProdutoEstoqueDto,
@@ -28,7 +32,10 @@ import {
 } from '../../src/models/estoque/estoque.model';
 import { HistoricoMovimentacaoFiltroDto } from '../../src/models/estoque/historico-movimentacao-filtro.dto';
 import { OrcamentoFiltroDto } from '../../src/models/orcamento/orcamento-filtro.dto';
-import { Orcamento } from '../../src/models/orcamento/orcamento.model';
+import {
+  Orcamento,
+  SituacaoOrcamento,
+} from '../../src/models/orcamento/orcamento.model';
 import { ProdutoFiltroDto } from '../../src/models/produto/produto-filtro.dto';
 import {
   Produto,
@@ -579,6 +586,33 @@ export class FakeCalculoMateriaisRepository {
       ),
     );
   }
+
+  buscarParaSeletor(
+    filtros?: BuscaSeletorQueryDto,
+  ): Promise<{ itens: CalculoMateriais[]; total: number }> {
+    const { busca, limit } = normalizarBuscaSeletor(filtros);
+    const termo = busca?.toLowerCase();
+
+    const filtrados = termo
+      ? this.calculos.filter(
+          (c) =>
+            (c.nome ?? '').toLowerCase().includes(termo) ||
+            c.tipoAcabamento.toLowerCase().includes(termo) ||
+            c.descricaoAmbientes.toLowerCase().includes(termo) ||
+            c.tipoServico.toLowerCase().includes(termo),
+        )
+      : [...this.calculos];
+
+    const ordenados = [...filtrados].sort((a, b) => {
+      const diff = b.dataCalculo.getTime() - a.dataCalculo.getTime();
+      return diff !== 0 ? diff : b.id.localeCompare(a.id);
+    });
+
+    return Promise.resolve({
+      itens: ordenados.slice(0, limit),
+      total: ordenados.length,
+    });
+  }
 }
 
 export class FakeOrcamentoRepository {
@@ -651,6 +685,45 @@ export class FakeOrcamentoRepository {
       itens: ordenados.slice(skip, skip + limit),
       total: ordenados.length,
     };
+  }
+
+  buscarAprovadosParaAgendamento(
+    filtros?: BuscaSeletorQueryDto,
+  ): Promise<{ itens: Orcamento[]; total: number }> {
+    const { busca, limit } = normalizarBuscaSeletor(filtros);
+    const termo = busca?.toLowerCase();
+    const termoNumero = busca
+      ? busca
+          .replace(/^#?(?:orc-)?/i, '')
+          .trim()
+          .toLowerCase()
+      : '';
+    const alvoNumero = termoNumero.length > 0 ? termoNumero : termo;
+
+    const filtrados = this.orcamentos.filter((o) => {
+      if (o.situacao !== SituacaoOrcamento.APROVADO || o.possuiAgendamento) {
+        return false;
+      }
+      if (!termo) {
+        return true;
+      }
+      return (
+        o.cliente.nome.toLowerCase().includes(termo) ||
+        String(o.numero).toLowerCase().includes(alvoNumero!) ||
+        o.tipoServico.toLowerCase().includes(termo) ||
+        o.cliente.enderecoObra.toLowerCase().includes(termo)
+      );
+    });
+
+    const ordenados = [...filtrados].sort((a, b) => {
+      const diff = b.numero - a.numero;
+      return diff !== 0 ? diff : b.id.localeCompare(a.id);
+    });
+
+    return Promise.resolve({
+      itens: ordenados.slice(0, limit),
+      total: ordenados.length,
+    });
   }
 
   update(orcamento: Orcamento): Promise<Orcamento> {

@@ -196,7 +196,9 @@ describe('OrcamentoService (CU06 – Emitir Orçamento)', () => {
       expect(aprovado.situacao).toBe(SituacaoOrcamento.APROVADO);
 
       const disponiveis = await service.listarAprovadosParaAgendamento();
-      expect(disponiveis.some((o) => o.id === aprovado.id)).toBe(true);
+      expect(disponiveis.itens.some((o) => o.id === aprovado.id)).toBe(true);
+      expect(disponiveis.total).toBe(1);
+      expect(disponiveis.limit).toBe(20);
     });
 
     it('deve permitir alterar orçamento independente do estado e atualizar cálculo de materiais', async () => {
@@ -312,6 +314,106 @@ describe('OrcamentoService (CU06 – Emitir Orçamento)', () => {
       expect(pagina2.totalPages).toBe(2);
       expect(pagina2.orcamentos).toHaveLength(1);
       expect(pagina2.orcamentos[0].numero).toBe(1001);
+    });
+  });
+
+  describe('listarAprovadosParaAgendamento (seletor)', () => {
+    const criarEAprovar = async (params: {
+      nome: string;
+      enderecoObra?: string;
+      calculoMateriaisId?: string;
+      aprovar?: boolean;
+      agendado?: boolean;
+    }) => {
+      const criado = await service.criar(
+        {
+          calculoMateriaisId: params.calculoMateriaisId ?? 'calc-pvc-001',
+          cliente: {
+            nome: params.nome,
+            telefone: '(11) 98888-7777',
+            enderecoObra: params.enderecoObra ?? 'Rua Padrão, 100',
+          },
+          valorMaoDeObra: 500,
+          emitirImediatamente: true,
+        },
+        usuarioMock,
+      );
+      if (params.aprovar !== false) {
+        await service.aprovar(criado.id, usuarioMock);
+      }
+      if (params.agendado) {
+        await service.marcarAgendamentoVinculado(criado.id, true);
+      }
+      return criado;
+    };
+
+    it('filtra apenas Aprovado sem agendamento, ordena por numero DESC e aplica limit com total real', async () => {
+      await criarEAprovar({ nome: 'Emitido Não Aprovado', aprovar: false }); // 1001
+      const o2 = await criarEAprovar({ nome: 'Maria Silva' }); // 1002
+      await criarEAprovar({ nome: 'Já Agendado', agendado: true }); // 1003
+      const o4 = await criarEAprovar({
+        nome: 'Carlos Souza',
+        calculoMateriaisId: 'calc-drywall-002',
+      }); // 1004
+      const o5 = await criarEAprovar({
+        nome: 'Ana Paula',
+        enderecoObra: 'Av. Brasil, 500',
+      }); // 1005
+
+      const todos = await service.listarAprovadosParaAgendamento();
+      expect(todos.total).toBe(3);
+      expect(todos.limit).toBe(20);
+      expect(todos.itens.map((o) => o.numero)).toEqual([
+        o5.numero,
+        o4.numero,
+        o2.numero,
+      ]);
+
+      const limitado = await service.listarAprovadosParaAgendamento({
+        limit: 2,
+      });
+      expect(limitado.total).toBe(3);
+      expect(limitado.limit).toBe(2);
+      expect(limitado.itens).toHaveLength(2);
+      expect(limitado.itens.map((o) => o.numero)).toEqual([
+        o5.numero,
+        o4.numero,
+      ]);
+    });
+
+    it('busca por nome do cliente, #<numero>, #ORC-<numero>, tipoServico e enderecoObra', async () => {
+      await criarEAprovar({ nome: 'Primeiro Cliente' }); // 1001
+      const alvo = await criarEAprovar({
+        nome: 'Maria Fernanda',
+        enderecoObra: 'Alameda das Flores, 42',
+        calculoMateriaisId: 'calc-drywall-002',
+      }); // 1002
+      await criarEAprovar({ nome: 'Terceiro Cliente' }); // 1003
+
+      const porNome = await service.listarAprovadosParaAgendamento({
+        busca: 'fernanda',
+      });
+      expect(porNome.itens.map((o) => o.id)).toEqual([alvo.id]);
+
+      const porHashNumero = await service.listarAprovadosParaAgendamento({
+        busca: `#${alvo.numero}`,
+      });
+      expect(porHashNumero.itens.map((o) => o.id)).toEqual([alvo.id]);
+
+      const porOrcPrefixo = await service.listarAprovadosParaAgendamento({
+        busca: `#ORC-${alvo.numero}`,
+      });
+      expect(porOrcPrefixo.itens.map((o) => o.id)).toEqual([alvo.id]);
+
+      const porEndereco = await service.listarAprovadosParaAgendamento({
+        busca: 'flores',
+      });
+      expect(porEndereco.itens.map((o) => o.id)).toEqual([alvo.id]);
+
+      const porServico = await service.listarAprovadosParaAgendamento({
+        busca: 'drywall',
+      });
+      expect(porServico.itens.map((o) => o.id)).toEqual([alvo.id]);
     });
   });
 });

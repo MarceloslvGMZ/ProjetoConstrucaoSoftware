@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -26,6 +27,7 @@ import {
 } from '../models/calculo-materiais/calculo-materiais-response.dto';
 import { InterpretarIaDto } from '../models/calculo-materiais/interpretar-ia.dto';
 import { RecalcularDto } from '../models/calculo-materiais/recalcular.dto';
+import { BuscaSeletorQueryDto } from '../models/common/busca-seletor-query.dto';
 import { FuncaoUsuario } from '../models/usuario/usuario.model';
 import { CalculoMateriaisService } from '../services/calculo-materiais.service';
 
@@ -57,11 +59,13 @@ export class CalculoMateriaisController {
   @ApiOperation({
     summary: 'Listar cálculos disponíveis para orçamento',
     description:
-      'Lista as estimativas já geradas que podem ser encaminhadas ao CU06 (Gerar orçamento).',
+      'Lista as estimativas já geradas para seletor com busca textual e limite configurável.',
   })
-  @ApiOkResponse({ type: [CalculoMateriaisResponseDto] })
-  listar() {
-    return this.calculoMateriaisService.listar();
+  @ApiOkResponse({
+    description: 'Listagem de cálculos para seletor com itens, total e limit',
+  })
+  listar(@Query() filtros: BuscaSeletorQueryDto) {
+    return this.calculoMateriaisService.listar(filtros);
   }
 
   @Get(':id')

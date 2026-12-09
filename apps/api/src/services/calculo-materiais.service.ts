@@ -21,6 +21,11 @@ import {
 import { InterpretarIaDto } from '../models/calculo-materiais/interpretar-ia.dto';
 import { RecalcularDto } from '../models/calculo-materiais/recalcular.dto';
 import {
+  BuscaSeletorQueryDto,
+  SeletorResultado,
+  normalizarBuscaSeletor,
+} from '../models/common/busca-seletor-query.dto';
+import {
   PapelCalculoMaterial,
   Produto,
   SituacaoProduto,
@@ -325,9 +330,17 @@ export class CalculoMateriaisService
     return CalculoMateriaisResponseDto.fromModel(calculo);
   }
 
-  async listar(): Promise<CalculoMateriaisResponseDto[]> {
-    const lista = await this.calculoRepository.findAll();
-    return lista.map((c) => CalculoMateriaisResponseDto.fromModel(c));
+  async listar(
+    filtros?: BuscaSeletorQueryDto,
+  ): Promise<SeletorResultado<CalculoMateriaisResponseDto>> {
+    const { limit } = normalizarBuscaSeletor(filtros);
+    const { itens, total } =
+      await this.calculoRepository.buscarParaSeletor(filtros);
+    return {
+      itens: itens.map((c) => CalculoMateriaisResponseDto.fromModel(c)),
+      total,
+      limit,
+    };
   }
 
   async buscarPorId(id: string): Promise<CalculoMateriaisResponseDto> {
