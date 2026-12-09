@@ -48,3 +48,7 @@ Thumbs.db
 .nest/
 tmp/
 temp/
+
+# Worktrees e scratch do superpowers
+.worktrees/
+.superpowers/
