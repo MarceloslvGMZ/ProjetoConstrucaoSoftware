@@ -15,39 +15,51 @@
     </app-alert>
   }
 
-  <div class="toolbar surface-card">
-    <label class="toolbar__search">
-      <span class="sr-only">Buscar por nome do produto</span>
-      <input
-        type="search"
-        placeholder="Buscar por nome do produto..."
-        [value]="nome()"
-        (input)="nome.set($any($event.target).value)"
-        (keyup.enter)="buscar()"
-      />
-    </label>
-    <div class="toolbar__actions">
-      <app-button type="button" (clicked)="abrir('entrada')">+ Registrar entrada</app-button>
-      <app-button type="button" variant="secondary" (clicked)="abrir('saida')">Registrar saída</app-button>
-      <app-button type="button" variant="secondary" (clicked)="abrir('ajuste')">Registrar ajuste</app-button>
-      <app-button type="button" variant="secondary" (clicked)="abrir('historico')">Histórico</app-button>
-      <app-button type="button" variant="ghost" (clicked)="buscar()">Buscar</app-button>
+  <section class="filters surface-card">
+    <div class="filters__head">
+      <h2>Consultar estoque</h2>
       @if (soBaixo() || nome().trim()) {
-        <app-button type="button" variant="secondary" (clicked)="limparFiltros()">Limpar filtro</app-button>
+        <button type="button" class="link-quiet" (click)="limparFiltros()">Limpar filtros</button>
       }
     </div>
-  </div>
+    <div class="filters__toolbar">
+      <label class="filters__search">
+        <span class="sr-only">Buscar por nome do produto</span>
+        <input
+          type="search"
+          placeholder="Buscar por nome do produto..."
+          [value]="nome()"
+          (input)="nome.set($any($event.target).value)"
+          (keyup.enter)="buscar()"
+        />
+      </label>
+      <div class="filters__actions">
+        <app-button type="button" (clicked)="abrir('entrada')">+ Registrar entrada</app-button>
+        <app-button type="button" variant="secondary" (clicked)="abrir('saida')">Registrar saída</app-button>
+        <app-button type="button" variant="secondary" (clicked)="abrir('ajuste')">Registrar ajuste</app-button>
+        <app-button type="button" variant="secondary" (clicked)="abrir('historico')">Histórico</app-button>
+        <app-button type="button" variant="ghost" (clicked)="buscar()">Buscar</app-button>
+      </div>
+    </div>
+  </section>
 
   @if (erro(); as e) {
     <app-alert tone="attention">{{ e }}</app-alert>
   }
 
-  @if (carregando()) {
-    <app-loading-state />
-  } @else if (itens().length === 0) {
-    <app-empty-state [kind]="nome().trim() || soBaixo() ? 'filtered' : 'empty'" />
-  } @else {
-    <div class="table-wrap surface-card">
+  <section class="results surface-card">
+    <div class="results__head">
+      <h2>Itens em estoque</h2>
+      @if (total() > 0) {
+        <span class="results__count">{{ total() }} resultados</span>
+      }
+    </div>
+
+    @if (carregando()) {
+      <app-loading-state />
+    } @else if (itens().length === 0) {
+      <app-empty-state [kind]="nome().trim() || soBaixo() ? 'filtered' : 'empty'" />
+    } @else {
       <div class="table-scroll table-desktop">
         <table class="data-table">
           <thead>
@@ -64,8 +76,8 @@
             @for (item of itens(); track item.produtoId) {
               <tr>
                 <td>
-                  <div class="prod-cell">
-                    <span class="prod-cell__icon" aria-hidden="true">▣</span>
+                  <div class="entity-cell">
+                    <span class="entity-icon" aria-hidden="true">▣</span>
                     <div>
                       <strong>{{ item.nome }}</strong>
                       <div class="muted">{{ item.codigo }}</div>
@@ -81,7 +93,7 @@
                   @if (lotesComSaldo(item).length > 0) {
                     <div class="lotes-list">
                       @for (lote of lotesComSaldo(item); track lote.lote ?? '__SEM_LOTE__') {
-                        <span class="lote-chip">
+                        <span class="chip">
                           {{ lote.lote || 'Sem lote' }}: {{ lote.quantidadeAtual }} {{ item.unidadeMedida }}
                         </span>
                       }
@@ -96,7 +108,7 @@
                     [tone]="tone(item.statusEstoque)"
                   />
                 </td>
-                <td class="actions">
+                <td class="list-row__actions">
                   <app-button type="button" variant="ghost" (clicked)="abrir('historico', item)">
                     Histórico
                   </app-button>
@@ -108,8 +120,8 @@
       </div>
       <div class="card-list">
         @for (item of itens(); track item.produtoId) {
-          <article class="card surface-card">
-            <h2>{{ item.nome }}</h2>
+          <article class="tile-card surface-card">
+            <h2 class="tile-card__title">{{ item.nome }}</h2>
             <p class="muted">{{ item.codigo }} · {{ item.categoria }}</p>
             <p>
               {{ item.quantidadeAtual }} {{ item.unidadeMedida }}
@@ -118,14 +130,14 @@
             @if (lotesComSaldo(item).length > 0) {
               <div class="lotes-list">
                 @for (lote of lotesComSaldo(item); track lote.lote ?? '__SEM_LOTE__') {
-                  <span class="lote-chip">
+                  <span class="chip">
                     {{ lote.lote || 'Sem lote' }}: {{ lote.quantidadeAtual }} {{ item.unidadeMedida }}
                   </span>
                 }
               </div>
             }
             <app-status-badge [label]="item.statusEstoque" [tone]="tone(item.statusEstoque)" />
-            <div class="actions">
+            <div class="list-row__actions">
               <app-button type="button" variant="ghost" (clicked)="abrir('historico', item)">Histórico</app-button>
             </div>
           </article>
@@ -139,8 +151,8 @@
           (pageChange)="irParaPagina($event)"
         />
       }
-    </div>
-  }
+    }
+  </section>
 </section>
 
 <!-- Entrada -->
@@ -338,7 +350,7 @@
 <!-- Histórico -->
 <app-dialog [open]="dialog() === 'historico'" title="Histórico de movimentações" (closed)="fecharDialog()">
   @if (erroForm(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
-  <form class="form filters" [formGroup]="histFiltro" (ngSubmit)="filtrarHistorico()">
+  <form class="form hist-filters" [formGroup]="histFiltro" (ngSubmit)="filtrarHistorico()">
     <app-form-field label="Produto" forId="hi-prod">
       <select id="hi-prod" formControlName="produtoId">
         <option value="">Todos</option>
@@ -372,7 +384,7 @@
     <app-form-field label="Até" forId="hi-ate">
       <input id="hi-ate" type="date" formControlName="periodoFinal" />
     </app-form-field>
-    <div class="actions">
+    <div class="list-row__actions">
       <app-button type="submit">Filtrar</app-button>
       <app-button
         type="button"

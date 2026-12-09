@@ -1,97 +1,7 @@
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: end;
-  padding: 1rem;
-  margin-bottom: 1rem;
-}
-
-.filter {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.85rem;
-  font-weight: 600;
-  flex: 1;
-  min-width: 10rem;
-}
-
-.filters__actions {
-  display: flex;
-  gap: 0.5rem;
-  align-items: end;
-}
-
-.panel {
-  padding: 0.35rem 0.35rem 0.75rem;
-  overflow: hidden;
-}
-
-.count {
-  color: var(--color-text-muted);
-  margin: 0 0 0.35rem;
-  padding: 0 0.65rem;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.action-link {
-  border: 0;
-  background: transparent;
-  color: var(--color-text-muted);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0.25rem 0.4rem;
-}
-
-.action-link--danger {
-  color: #b04d72;
-}
-
-.muted {
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-}
-
-.prod-cell {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-}
-
-.prod-cell__icon {
-  width: 2.2rem;
-  height: 2.2rem;
-  border-radius: 10px;
-  background: var(--color-neutral);
-  display: inline-grid;
-  place-items: center;
-  color: var(--color-text-muted);
-}
-
 .form {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
-}
-
-.card {
-  padding: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.card h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.05rem;
 }
 
 .detail {
@@ -112,9 +22,4 @@
 
 .detail dd {
   margin: 0;
-}
-
-app-pagination {
-  display: block;
-  padding: 0.75rem 0.65rem 0.25rem;
 }

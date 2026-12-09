@@ -1,114 +1,9 @@
-.filters,
-.results {
-  padding: 1.1rem 1.2rem 1.25rem;
-  margin-bottom: 1rem;
-}
-
-.filters__head,
-.results__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 0.95rem;
-}
-
-.filters__head h2,
-.results__head h2 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 750;
-}
-
-.linkish {
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-  padding: 0;
-}
-
 .filters__grid {
-  display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
-  gap: 0.75rem;
-  align-items: end;
-}
-
-.filter {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  font-weight: 600;
-  font-size: 0.85rem;
-}
-
-.results__count {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.8rem;
-  padding: 0.2rem 0.7rem;
-  border-radius: 999px;
-  background: var(--color-positive-soft);
-  color: #1f6b52;
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
-.quote-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
 }
 
 .quote-item {
-  display: grid;
   grid-template-columns: auto 1fr auto auto;
-  gap: 0.9rem;
-  align-items: center;
-  padding: 0.95rem 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.quote-item:first-child {
-  border-top: 0;
-  padding-top: 0.2rem;
-}
-
-.quote-item__icon {
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: 10px;
-  background: var(--color-neutral);
-  display: inline-grid;
-  place-items: center;
-}
-
-.quote-item__body p {
-  margin: 0.2rem 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-}
-
-.quote-item__side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.35rem;
-}
-
-.quote-item__actions {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-}
-
-@media (max-width: 1100px) {
-  .filters__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 760px) {
@@ -116,18 +11,11 @@
     grid-template-columns: auto 1fr;
   }
 
-  .quote-item__side,
-  .quote-item__actions {
+  .quote-item .list-row__side,
+  .quote-item .list-row__actions {
     grid-column: 2;
     align-items: flex-start;
     flex-direction: row;
     flex-wrap: wrap;
   }
-}
-
-app-pagination {
-  display: block;
-  margin-top: 1rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--color-border);
 }

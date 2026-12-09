@@ -47,6 +47,6 @@
 }
 
 .stat__period--attention {
-  color: #b04d72;
+  color: var(--color-attention-ink);
   font-weight: 600;
 }

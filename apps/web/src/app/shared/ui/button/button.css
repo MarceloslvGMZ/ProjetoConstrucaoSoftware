@@ -33,7 +33,7 @@
 
 .btn--destructive {
   background: var(--color-surface);
-  color: var(--color-attention);
+  color: var(--color-attention-ink);
   border-color: #f2c8d7;
 }
 

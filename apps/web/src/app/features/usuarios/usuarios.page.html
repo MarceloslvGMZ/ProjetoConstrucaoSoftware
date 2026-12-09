@@ -7,18 +7,23 @@
     <app-button type="button" (clicked)="abrirCriar()">+ Novo usuário</app-button>
   </app-page-header>
 
-  <div class="toolbar surface-card">
-    <label class="toolbar__search">
-      <span class="sr-only">Buscar por nome ou função</span>
-      <input
-        type="search"
-        placeholder="Buscar por nome ou função..."
-        [value]="filtro()"
-        (input)="onBusca($any($event.target).value)"
-      />
-    </label>
-    <span class="toolbar__count">{{ total() }} usuários</span>
-  </div>
+  <section class="filters surface-card">
+    <div class="filters__head">
+      <h2>Consultar usuários</h2>
+      <span class="results__count">{{ total() }} usuários</span>
+    </div>
+    <div class="filters__toolbar">
+      <label class="filters__search">
+        <span class="sr-only">Buscar por nome ou função</span>
+        <input
+          type="search"
+          placeholder="Buscar por nome ou função..."
+          [value]="filtro()"
+          (input)="onBusca($any($event.target).value)"
+        />
+      </label>
+    </div>
+  </section>
 
   @if (erroLista(); as erro) {
     <app-alert tone="attention" title="Falha ao carregar">
@@ -29,49 +34,55 @@
     </app-alert>
   }
 
-  @if (carregando()) {
-    <app-loading-state label="Carregando usuários…" />
-  } @else if (semRegistros()) {
-    <app-empty-state kind="empty" title="Nenhum usuário cadastrado">
-      <app-button type="button" (clicked)="abrirCriar()">Cadastrar usuário</app-button>
-    </app-empty-state>
-  } @else if (semResultados()) {
-    <app-empty-state kind="filtered" />
-  } @else {
-    <div class="cards">
-      @for (usuario of usuarios(); track usuario.id) {
-        <article class="card surface-card">
-          <div class="card__top">
-            <app-user-avatar [nome]="usuario.nome" />
-            <div class="card__body">
-              <h2 class="card__name">{{ usuario.nome }}</h2>
-              <p class="card__meta">{{ usuario.funcao }}</p>
-            </div>
-            <app-status-badge
-              [label]="usuario.situacao"
-              [tone]="tone(usuario.situacao)"
-            />
-          </div>
-          <app-button
-            type="button"
-            variant="secondary"
-            (clicked)="abrirEditar(usuario)"
-          >
-            Editar usuário
-          </app-button>
-        </article>
-      }
+  <section class="results surface-card">
+    <div class="results__head">
+      <h2>Usuários encontrados</h2>
     </div>
 
-    @if (total() > 0) {
-      <app-pagination
-        [totalItems]="total()"
-        [pageSize]="tamanhoPagina"
-        [page]="pagina()"
-        (pageChange)="irParaPagina($event)"
-      />
+    @if (carregando()) {
+      <app-loading-state label="Carregando usuários…" />
+    } @else if (semRegistros()) {
+      <app-empty-state kind="empty" title="Nenhum usuário cadastrado">
+        <app-button type="button" (clicked)="abrirCriar()">Cadastrar usuário</app-button>
+      </app-empty-state>
+    } @else if (semResultados()) {
+      <app-empty-state kind="filtered" />
+    } @else {
+      <div class="cards-grid">
+        @for (usuario of usuarios(); track usuario.id) {
+          <article class="tile-card soft-row">
+            <div class="user-card__top">
+              <app-user-avatar [nome]="usuario.nome" />
+              <div class="user-card__body">
+                <h2 class="tile-card__title">{{ usuario.nome }}</h2>
+                <p class="muted">{{ usuario.funcao }}</p>
+              </div>
+              <app-status-badge
+                [label]="usuario.situacao"
+                [tone]="tone(usuario.situacao)"
+              />
+            </div>
+            <app-button
+              type="button"
+              variant="secondary"
+              (clicked)="abrirEditar(usuario)"
+            >
+              Editar usuário
+            </app-button>
+          </article>
+        }
+      </div>
+
+      @if (total() > 0) {
+        <app-pagination
+          [totalItems]="total()"
+          [pageSize]="tamanhoPagina"
+          [page]="pagina()"
+          (pageChange)="irParaPagina($event)"
+        />
+      }
     }
-  }
+  </section>
 </section>
 
 <app-dialog

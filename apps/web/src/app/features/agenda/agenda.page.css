@@ -1,50 +1,3 @@
-.filters,
-.commits {
-  padding: 1.1rem 1.2rem 1.25rem;
-}
-
-.filters {
-  margin-bottom: 1rem;
-}
-
-.filters__head,
-.commits__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.9rem;
-}
-
-.filters__head h2,
-.commits__head h2 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 750;
-}
-
-.filters__grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-  gap: 0.75rem;
-  align-items: end;
-}
-
-.filters__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.filter {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  font-weight: 600;
-  font-size: 0.85rem;
-}
-
 .mes-nav {
   display: flex;
   align-items: center;
@@ -58,24 +11,8 @@
   font-size: 0.9rem;
 }
 
-.commit-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
 .commit-item {
-  display: grid;
   grid-template-columns: 3.75rem 4px 1fr auto auto;
-  gap: 0.85rem;
-  align-items: center;
-  padding: 0.85rem 0.9rem;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  background: #fafafa;
 }
 
 .commit-item__time {
@@ -99,21 +36,6 @@
 
 .commit-item--attention .commit-item__bar {
   background: var(--color-attention);
-}
-
-.commit-item__body p {
-  margin: 0.2rem 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-}
-
-.muted {
-  color: var(--color-text-muted);
-}
-
-.commit-item__actions {
-  display: flex;
-  gap: 0.45rem;
 }
 
 .form {
@@ -145,7 +67,7 @@
   padding: 0.85rem 1rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background: #f6f6f6;
+  background: var(--color-neutral);
   font-size: 0.9rem;
   line-height: 1.45;
 }
@@ -170,30 +92,18 @@
 }
 
 @media (max-width: 980px) {
-  .filters__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .commit-item {
     grid-template-columns: 3.75rem 4px 1fr;
   }
 
   .commit-item app-status-badge,
-  .commit-item__actions {
+  .commit-item .list-row__actions {
     grid-column: 3;
   }
 }
 
 @media (max-width: 640px) {
-  .filters__grid,
   .form-row {
     grid-template-columns: 1fr;
   }
-}
-
-app-pagination {
-  display: block;
-  margin-top: 1rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--color-border);
 }
