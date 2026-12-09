@@ -502,6 +502,132 @@ describe('EstoquePage', () => {
     );
   });
 
+  it('deve limpar movimentacaoOrigemId ao trocar de produto apos ajustarDeHistorico', () => {
+    estoqueApiSpy.buscarSaldo.and.returnValue(
+      of(
+        criarSaldo({
+          produtoId: 'prod-pag-2',
+          quantidadeAtual: 12,
+          lotes: [
+            {
+              lote: 'LOTE-P2',
+              quantidadeAtual: 12,
+              atualizadoEm: '2026-12-01T00:00:00.000Z',
+            },
+          ],
+        }),
+      ),
+    );
+
+    fixture.detectChanges();
+    component.ajustarDeHistorico(
+      criarMovimentacao({
+        id: 'mov-origem-9',
+        produtoId: 'prod-1',
+        lote: 'LOTE-01',
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(component.movimentacaoOrigemId()).toBe('mov-origem-9');
+
+    component.formAjuste.controls.produtoId.setValue('prod-pag-2');
+    fixture.detectChanges();
+
+    expect(component.movimentacaoOrigemId()).toBeNull();
+    expect(estoqueApiSpy.buscarSaldo).toHaveBeenCalledWith('prod-pag-2');
+
+    component.formAjuste.patchValue({
+      quantidade: 2,
+      justificativa: 'Ajuste em outro produto',
+    });
+    component.salvarAjuste();
+
+    expect(estoqueApiSpy.ajuste).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        produtoId: 'prod-pag-2',
+        lote: undefined,
+        movimentacaoOrigemId: undefined,
+        quantidade: 2,
+      }),
+    );
+  });
+
+  it('deve enviar lote vazio explicito ao escolher Sem lote apos ajustarDeHistorico com lote nomeado', () => {
+    estoqueApiSpy.buscarSaldo.and.returnValue(
+      of(
+        criarSaldo({
+          produtoId: 'prod-1',
+          quantidadeAtual: 15,
+          lotes: [
+            {
+              lote: 'LOTE-01',
+              quantidadeAtual: 10,
+              atualizadoEm: '2026-12-01T00:00:00.000Z',
+            },
+            {
+              lote: null,
+              quantidadeAtual: 5,
+              atualizadoEm: '2026-12-01T00:00:00.000Z',
+            },
+          ],
+        }),
+      ),
+    );
+
+    fixture.detectChanges();
+    const mov = criarMovimentacao({
+      id: 'mov-origem-10',
+      produtoId: 'prod-1',
+      lote: 'LOTE-01',
+    });
+
+    component.ajustarDeHistorico(mov);
+    fixture.detectChanges();
+    component.formAjuste.patchValue({
+      lote: '',
+      quantidade: 2,
+      justificativa: 'Acréscimo sem lote',
+    });
+    component.salvarAjuste();
+
+    expect(estoqueApiSpy.ajuste).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        produtoId: 'prod-1',
+        tipoAjuste: 'Acrescentar',
+        lote: '',
+        movimentacaoOrigemId: 'mov-origem-10',
+        quantidade: 2,
+      }),
+    );
+
+    estoqueApiSpy.ajuste.calls.reset();
+    component.ajustarDeHistorico(mov);
+    fixture.detectChanges();
+
+    component.formAjuste.patchValue({ tipoAjuste: 'Reduzir' });
+    fixture.detectChanges();
+    component.formAjuste.patchValue({
+      lote: '',
+      quantidade: 4,
+      justificativa: 'Redução sem lote',
+    });
+    fixture.detectChanges();
+
+    expect(component.saldoAjusteReducao()).toBe(5);
+    component.salvarAjuste();
+
+    expect(estoqueApiSpy.ajuste).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        produtoId: 'prod-1',
+        tipoAjuste: 'Reduzir',
+        lote: '',
+        movimentacaoOrigemId: 'mov-origem-10',
+        quantidade: 4,
+      }),
+    );
+  });
+
   it('deve paginar e filtrar por lote no Historico e formatar saldoAposTexto corretamente', () => {
     const movComLote = criarMovimentacao({
       id: 'm1',

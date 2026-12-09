@@ -206,6 +206,7 @@ export class EstoquePage implements OnInit, OnDestroy {
     this.subs.add(
       this.formAjuste.controls.produtoId.valueChanges.subscribe((id) => {
         if (this.ignorarMudancaForm) return;
+        this.movimentacaoOrigemId.set(null);
         this.formAjuste.controls.lote.setValue('');
         this.carregarLotesProduto(id, 'ajuste');
       }),
@@ -516,10 +517,10 @@ export class EstoquePage implements OnInit, OnDestroy {
         return;
       }
     }
-    const loteEnvio =
-      v.lote === LOTE_NAO_SELECIONADO
-        ? undefined
-        : v.lote.trim() || undefined;
+    const origemId = this.movimentacaoOrigemId() || undefined;
+    const loteTrimmed =
+      v.lote === LOTE_NAO_SELECIONADO ? undefined : v.lote.trim();
+    const loteEnvio = origemId ? loteTrimmed : loteTrimmed || undefined;
     this.salvando.set(true);
     this.erroForm.set(null);
     this.api
@@ -527,7 +528,7 @@ export class EstoquePage implements OnInit, OnDestroy {
         produtoId: v.produtoId,
         tipoAjuste: v.tipoAjuste,
         lote: loteEnvio,
-        movimentacaoOrigemId: this.movimentacaoOrigemId() || undefined,
+        movimentacaoOrigemId: origemId,
         quantidade: Number(v.quantidade),
         justificativa: v.justificativa.trim(),
         data: v.data || undefined,
