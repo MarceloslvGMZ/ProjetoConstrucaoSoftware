@@ -51,4 +51,5 @@ temp/
 
 # Worktrees e scratch do superpowers
 .worktrees/
+worktrees/
 .superpowers/
