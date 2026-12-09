@@ -13,6 +13,7 @@ import { Agendamento } from '../../src/models/agenda/agendamento.model';
 import { CalculoMateriais } from '../../src/models/calculo-materiais/calculo-materiais.model';
 import {
   BuscaSeletorQueryDto,
+  SeletorResultado,
   normalizarBuscaSeletor,
 } from '../../src/models/common/busca-seletor-query.dto';
 import { normalizarPaginacao } from '../../src/models/common/paginacao-query.dto';
@@ -187,6 +188,36 @@ export class FakeProdutoRepository {
     };
   }
 
+  buscarAtivosParaSeletor(
+    filtros?: BuscaSeletorQueryDto,
+  ): Promise<{ itens: Produto[]; total: number }> {
+    const { busca, limit } = normalizarBuscaSeletor(filtros);
+    const termo = busca?.toLowerCase();
+
+    const filtrados = this.produtos.filter((p) => {
+      if (p.situacao !== SituacaoProduto.ATIVO) {
+        return false;
+      }
+      if (!termo) {
+        return true;
+      }
+      return (
+        p.nome.toLowerCase().includes(termo) ||
+        p.codigo.toLowerCase().includes(termo)
+      );
+    });
+
+    const ordenados = [...filtrados].sort((a, b) => {
+      const cmp = a.nome.localeCompare(b.nome, 'pt-BR');
+      return cmp !== 0 ? cmp : a.id.localeCompare(b.id);
+    });
+
+    return Promise.resolve({
+      itens: ordenados.slice(0, limit),
+      total: ordenados.length,
+    });
+  }
+
   update(produto: Produto): Promise<Produto> {
     const i = this.produtos.findIndex((p) => p.id === produto.id);
     if (i === -1) {
@@ -249,6 +280,19 @@ export class FakeEstoqueRepository {
 
   obterSaldoPorProdutoId(produtoId: string): Promise<ItemEstoque | undefined> {
     return Promise.resolve(this.saldos.get(produtoId));
+  }
+
+  obterSaldosPorProdutoIds(
+    produtoIds: string[],
+  ): Promise<Map<string, number>> {
+    const resultado = new Map<string, number>();
+    for (const produtoId of produtoIds) {
+      const saldo = this.saldos.get(produtoId);
+      if (saldo) {
+        resultado.set(produtoId, saldo.quantidadeAtual);
+      }
+    }
+    return Promise.resolve(resultado);
   }
 
   obterSaldoLote(produtoId: string, chaveLote: string): Promise<number> {
@@ -446,23 +490,47 @@ export class FakeEstoqueRepository {
     };
   }
 
-  async listarOpcoesProdutos(): Promise<OpcaoProdutoEstoqueDto[]> {
+  async listarOpcoesProdutos(
+    filtros?: BuscaSeletorQueryDto,
+  ): Promise<SeletorResultado<OpcaoProdutoEstoqueDto>> {
+    const { busca, limit } = normalizarBuscaSeletor(filtros);
+    const termo = busca?.toLowerCase();
     const todosProdutos = (await this.fakeProdutoRepo?.findAll()) ?? [];
-    const ordenados = [...todosProdutos].sort((a, b) => {
+
+    const filtrados = termo
+      ? todosProdutos.filter(
+          (p) =>
+            p.nome.toLowerCase().includes(termo) ||
+            p.codigo.toLowerCase().includes(termo),
+        )
+      : todosProdutos;
+
+    const ordenados = [...filtrados].sort((a, b) => {
       const cmp = a.nome.localeCompare(b.nome, 'pt-BR');
       return cmp !== 0 ? cmp : a.id.localeCompare(b.id);
     });
 
-    return ordenados.map((p) => {
+    const limitados = ordenados.slice(0, limit);
+    const saldosMap = await this.obterSaldosPorProdutoIds(
+      limitados.map((p) => p.id),
+    );
+
+    const itens = limitados.map((p) => {
       const dto = new OpcaoProdutoEstoqueDto();
       dto.produtoId = p.id;
       dto.codigo = p.codigo;
       dto.nome = p.nome;
       dto.unidadeMedida = p.unidadeMedida;
       dto.situacao = p.situacao;
-      dto.quantidadeAtual = this.saldos.get(p.id)?.quantidadeAtual ?? 0;
+      dto.quantidadeAtual = saldosMap.get(p.id) ?? 0;
       return dto;
     });
+
+    return {
+      itens,
+      total: ordenados.length,
+      limit,
+    };
   }
 
   atualizarSaldo(

@@ -24,6 +24,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import { BuscaSeletorQueryDto } from '../models/common/busca-seletor-query.dto';
 import { CreateProdutoDto } from '../models/produto/create-produto.dto';
 import { ProdutoFiltroDto } from '../models/produto/produto-filtro.dto';
 import {
@@ -76,11 +77,14 @@ export class ProdutoController {
   @ApiOperation({
     summary: 'Listar produtos ativos disponíveis para seleção',
     description:
-      'Retorna apenas produtos na situação Ativo para uso em entradas de estoque (CU04), cálculo de materiais (CU05) e orçamentos (CU06) (RN04).',
+      'Retorna apenas produtos na situação Ativo para seletor com busca textual e limite configurável (RN04).',
   })
-  @ApiOkResponse({ type: [ProdutoResponseDto] })
-  listarAtivos() {
-    return this.produtoService.listarAtivos();
+  @ApiOkResponse({
+    description:
+      'Listagem de produtos ativos para seletor com itens, total e limit',
+  })
+  listarAtivos(@Query() filtros: BuscaSeletorQueryDto) {
+    return this.produtoService.listarAtivos(filtros);
   }
 
   @Get('logs')

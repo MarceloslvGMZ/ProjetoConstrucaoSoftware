@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, SelectQueryBuilder } from 'typeorm';
+import { In, Repository, SelectQueryBuilder } from 'typeorm';
 import { ProdutoEntity } from '../entities/produto.entity';
 import { ProdutoHistoricoEntity } from '../entities/produto-historico.entity';
 import {
@@ -9,9 +9,17 @@ import {
   produtoToEntity,
   produtoToModel,
 } from '../mappers/domain.mappers';
+import {
+  BuscaSeletorQueryDto,
+  normalizarBuscaSeletor,
+} from '../models/common/busca-seletor-query.dto';
 import { normalizarPaginacao } from '../models/common/paginacao-query.dto';
 import { ProdutoFiltroDto } from '../models/produto/produto-filtro.dto';
-import { Produto, ProdutoAuditLog } from '../models/produto/produto.model';
+import {
+  Produto,
+  ProdutoAuditLog,
+  SituacaoProduto,
+} from '../models/produto/produto.model';
 
 @Injectable()
 export class ProdutoRepository {
@@ -28,6 +36,29 @@ export class ProdutoRepository {
       order: { dataHora: 'ASC' },
     });
     return produtoToModel(entity, logs.map(produtoHistoricoToModel));
+  }
+
+  private async hydrateMany(rows: ProdutoEntity[]): Promise<Produto[]> {
+    if (rows.length === 0) {
+      return [];
+    }
+
+    const ids = rows.map((r) => r.id);
+    const logs = await this.historicoRepo.find({
+      where: { produtoId: In(ids) },
+      order: { dataHora: 'ASC' },
+    });
+
+    const logsPorProduto = new Map<string, ProdutoAuditLog[]>();
+    for (const log of logs) {
+      const lista = logsPorProduto.get(log.produtoId) ?? [];
+      lista.push(produtoHistoricoToModel(log));
+      logsPorProduto.set(log.produtoId, lista);
+    }
+
+    return rows.map((row) =>
+      produtoToModel(row, logsPorProduto.get(row.id) ?? []),
+    );
   }
 
   async create(produto: Produto): Promise<Produto> {
@@ -121,6 +152,30 @@ export class ProdutoRepository {
 
     const [rows, total] = await qb.getManyAndCount();
     const itens = await Promise.all(rows.map((r) => this.withHistorico(r)));
+    return { itens, total };
+  }
+
+  async buscarAtivosParaSeletor(
+    filtros?: BuscaSeletorQueryDto,
+  ): Promise<{ itens: Produto[]; total: number }> {
+    const { busca, limit } = normalizarBuscaSeletor(filtros);
+    const qb = this.repo
+      .createQueryBuilder('p')
+      .where('p.situacao = :situacao', { situacao: SituacaoProduto.ATIVO });
+
+    if (busca) {
+      qb.andWhere('(p.nome ILIKE :busca OR p.codigo ILIKE :busca)', {
+        busca: `%${busca}%`,
+      });
+    }
+
+    const [rows, total] = await qb
+      .orderBy('p.nome', 'ASC')
+      .addOrderBy('p.id', 'ASC')
+      .take(limit)
+      .getManyAndCount();
+
+    const itens = await this.hydrateMany(rows);
     return { itens, total };
   }
 

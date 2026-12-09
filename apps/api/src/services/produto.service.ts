@@ -8,6 +8,11 @@ import {
 import { randomUUID } from 'crypto';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import {
+  BuscaSeletorQueryDto,
+  SeletorResultado,
+  normalizarBuscaSeletor,
+} from '../models/common/busca-seletor-query.dto';
+import {
   PaginacaoMeta,
   calcularPaginacao,
   normalizarPaginacao,
@@ -171,23 +176,26 @@ export class ProdutoService {
 
   /**
    * RN04: Lista apenas os produtos ativos para seleção em novos cálculos de materiais (CU05),
-   * orçamentos (CU06) e entradas de estoque (CU04).
+   * orçamentos (CU06) e entradas de estoque (CU04), com busca textual e limite configurável.
    */
-  async listarAtivos(): Promise<ProdutoResponseDto[]> {
-    const todos = await this.produtoRepository.findAll();
-    const ativos = todos.filter((p) => p.situacao === SituacaoProduto.ATIVO);
+  async listarAtivos(
+    filtros?: BuscaSeletorQueryDto,
+  ): Promise<SeletorResultado<ProdutoResponseDto>> {
+    const { limit } = normalizarBuscaSeletor(filtros);
+    const { itens, total } =
+      await this.produtoRepository.buscarAtivosParaSeletor(filtros);
 
-    return Promise.all(
-      ativos.map(async (produto) => {
-        const saldo = await this.estoqueRepository.obterSaldoPorProdutoId(
-          produto.id,
-        );
-        return ProdutoResponseDto.fromModel(
-          produto,
-          saldo?.quantidadeAtual ?? 0,
-        );
-      }),
+    const saldosMap = await this.estoqueRepository.obterSaldosPorProdutoIds(
+      itens.map((p) => p.id),
     );
+
+    return {
+      itens: itens.map((produto) =>
+        ProdutoResponseDto.fromModel(produto, saldosMap.get(produto.id) ?? 0),
+      ),
+      total,
+      limit,
+    };
   }
 
   async buscarPorId(id: string): Promise<ProdutoResponseDto> {
