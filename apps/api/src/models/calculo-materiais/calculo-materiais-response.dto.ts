@@ -84,6 +84,13 @@ export class CalculoMateriaisResponseDto {
   @ApiProperty()
   id!: string;
 
+  @ApiPropertyOptional({
+    example: 'Casa João - Sala',
+    nullable: true,
+    description: 'Nome opcional atribuído ao cálculo',
+  })
+  nome!: string | null;
+
   @ApiProperty({ enum: OrigemCalculoMateriais })
   origem!: OrigemCalculoMateriais;
 
@@ -163,6 +170,7 @@ export class CalculoMateriaisResponseDto {
   static fromModel(calculo: CalculoMateriais): CalculoMateriaisResponseDto {
     const dto = new CalculoMateriaisResponseDto();
     dto.id = calculo.id;
+    dto.nome = calculo.nome ?? null;
     dto.origem = calculo.origem;
     dto.tipoAcabamento = calculo.tipoAcabamento;
     dto.avisoAcabamento = calculo.avisoAcabamento ?? null;

@@ -274,6 +274,7 @@ export function movimentacaoToModel(
 export function calculoToEntity(m: CalculoMateriais): CalculoMateriaisEntity {
   const e = new CalculoMateriaisEntity();
   e.id = m.id;
+  e.nome = m.nome;
   e.origem = m.origem;
   e.tipoAcabamento = m.tipoAcabamento;
   e.margemPerdaPercentual = String(m.margemPerdaPercentual);
@@ -354,6 +355,7 @@ export function calculoToModel(
 ): CalculoMateriais {
   return new CalculoMateriais({
     id: e.id,
+    nome: e.nome ?? null,
     origem: e.origem as OrigemCalculoMateriais,
     tipoAcabamento: e.tipoAcabamento,
     margemPerdaPercentual: num(e.margemPerdaPercentual),

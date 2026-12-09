@@ -1,5 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 /**
  * Ajuste de acabamento e/ou margem após um cálculo (fluxo alternativo CU05).
@@ -24,4 +31,14 @@ export class RecalcularDto {
   @Max(50)
   @IsOptional()
   margemPerdaPercentual?: number;
+
+  @ApiPropertyOptional({
+    example: 'Casa João - Atualizado',
+    description: 'Nome opcional do cálculo',
+    maxLength: 120,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  nome?: string;
 }

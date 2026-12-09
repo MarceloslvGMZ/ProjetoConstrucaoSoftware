@@ -240,6 +240,7 @@ export class CalculoMateriaisService
     });
 
     const calculo = await this.montarEPersistirCalculo({
+      nome: dto.nome?.trim() || null,
       origem: OrigemCalculoMateriais.MANUAL,
       tipoAcabamento,
       margemPerdaPercentual: dto.margemPerdaPercentual,
@@ -281,6 +282,7 @@ export class CalculoMateriaisService
     }
 
     const calculo = await this.montarEPersistirCalculo({
+      nome: dto.nome?.trim() || null,
       origem: OrigemCalculoMateriais.IA,
       tipoAcabamento: resolvido.tipoAcabamento,
       margemPerdaPercentual: dto.margemPerdaPercentual ?? 10,
@@ -306,8 +308,11 @@ export class CalculoMateriaisService
       dto.margemPerdaPercentual !== undefined
         ? dto.margemPerdaPercentual
         : existente.margemPerdaPercentual;
+    const nome =
+      dto.nome !== undefined ? dto.nome?.trim() || null : existente.nome;
 
     const calculo = await this.montarEPersistirCalculo({
+      nome,
       origem: existente.origem,
       tipoAcabamento,
       margemPerdaPercentual: margem,
@@ -347,6 +352,7 @@ export class CalculoMateriaisService
   }
 
   private async montarEPersistirCalculo(params: {
+    nome?: string | null;
     origem: OrigemCalculoMateriais;
     tipoAcabamento: string;
     margemPerdaPercentual: number;
@@ -405,6 +411,7 @@ export class CalculoMateriaisService
     const agora = new Date();
     const calculo = new CalculoMateriais({
       id: params.idExistente ?? randomUUID(),
+      nome: params.nome ?? null,
       origem: params.origem,
       tipoAcabamento: params.tipoAcabamento,
       margemPerdaPercentual: params.margemPerdaPercentual,
