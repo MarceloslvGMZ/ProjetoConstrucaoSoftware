@@ -23,6 +23,7 @@
         placeholder="Buscar por nome do produto..."
         [value]="nome()"
         (input)="nome.set($any($event.target).value)"
+        (keyup.enter)="buscar()"
       />
     </label>
     <div class="toolbar__actions">
@@ -30,7 +31,10 @@
       <app-button type="button" variant="secondary" (clicked)="abrir('saida')">Registrar saída</app-button>
       <app-button type="button" variant="secondary" (clicked)="abrir('ajuste')">Registrar ajuste</app-button>
       <app-button type="button" variant="secondary" (clicked)="abrir('historico')">Histórico</app-button>
-      <app-button type="button" variant="ghost" (clicked)="carregar()">Buscar</app-button>
+      <app-button type="button" variant="ghost" (clicked)="buscar()">Buscar</app-button>
+      @if (soBaixo() || nome().trim()) {
+        <app-button type="button" variant="secondary" (clicked)="limparFiltros()">Limpar filtro</app-button>
+      }
     </div>
   </div>
 
@@ -41,7 +45,7 @@
   @if (carregando()) {
     <app-loading-state />
   } @else if (itens().length === 0) {
-    <app-empty-state [kind]="nome() || soBaixo() ? 'filtered' : 'empty'" />
+    <app-empty-state [kind]="nome().trim() || soBaixo() ? 'filtered' : 'empty'" />
   } @else {
     <div class="table-wrap surface-card">
       <div class="table-scroll table-desktop">
@@ -51,6 +55,7 @@
               <th>Produto</th>
               <th>Categoria</th>
               <th>Estoque atual</th>
+              <th>Lotes</th>
               <th>Status</th>
               <th>Ações</th>
             </tr>
@@ -68,7 +73,23 @@
                   </div>
                 </td>
                 <td>{{ item.categoria }}</td>
-                <td>{{ item.quantidadeAtual }} {{ item.unidadeMedida }}</td>
+                <td>
+                  <div>{{ item.quantidadeAtual }} {{ item.unidadeMedida }}</div>
+                  <div class="muted">mín. {{ item.limiteMinimoEstoque }} {{ item.unidadeMedida }}</div>
+                </td>
+                <td>
+                  @if (lotesComSaldo(item).length > 0) {
+                    <div class="lotes-list">
+                      @for (lote of lotesComSaldo(item); track lote.lote ?? '__SEM_LOTE__') {
+                        <span class="lote-chip">
+                          {{ lote.lote || 'Sem lote' }}: {{ lote.quantidadeAtual }} {{ item.unidadeMedida }}
+                        </span>
+                      }
+                    </div>
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
                 <td>
                   <app-status-badge
                     [label]="item.statusEstoque"
@@ -90,7 +111,19 @@
           <article class="card surface-card">
             <h2>{{ item.nome }}</h2>
             <p class="muted">{{ item.codigo }} · {{ item.categoria }}</p>
-            <p>{{ item.quantidadeAtual }} {{ item.unidadeMedida }}</p>
+            <p>
+              {{ item.quantidadeAtual }} {{ item.unidadeMedida }}
+              <span class="muted">· mín. {{ item.limiteMinimoEstoque }} {{ item.unidadeMedida }}</span>
+            </p>
+            @if (lotesComSaldo(item).length > 0) {
+              <div class="lotes-list">
+                @for (lote of lotesComSaldo(item); track lote.lote ?? '__SEM_LOTE__') {
+                  <span class="lote-chip">
+                    {{ lote.lote || 'Sem lote' }}: {{ lote.quantidadeAtual }} {{ item.unidadeMedida }}
+                  </span>
+                }
+              </div>
+            }
             <app-status-badge [label]="item.statusEstoque" [tone]="tone(item.statusEstoque)" />
             <div class="actions">
               <app-button type="button" variant="ghost" (clicked)="abrir('historico', item)">Histórico</app-button>
@@ -98,12 +131,20 @@
           </article>
         }
       </div>
+      @if (total() > 0) {
+        <app-pagination
+          [totalItems]="total()"
+          [pageSize]="tamanhoPagina"
+          [page]="pagina()"
+          (pageChange)="irParaPagina($event)"
+        />
+      }
     </div>
   }
 </section>
 
 <!-- Entrada -->
-<app-dialog [open]="dialog() === 'entrada'" title="Registrar entrada" (closed)="dialog.set(null)">
+<app-dialog [open]="dialog() === 'entrada'" title="Registrar entrada" (closed)="fecharDialog()">
   @if (erroForm(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
   <form class="form" [formGroup]="formEntrada" (ngSubmit)="salvarEntrada()">
     <app-form-field label="Produto" forId="ent-prod">
@@ -113,6 +154,21 @@
           <option [value]="p.id">{{ p.nome }} ({{ p.codigo }})</option>
         }
       </select>
+    </app-form-field>
+    <app-form-field label="Lote (opcional)" forId="ent-lote">
+      <input
+        id="ent-lote"
+        type="text"
+        formControlName="lote"
+        list="ent-lotes-list"
+        maxlength="60"
+        placeholder="Ex.: LOTE-2026-01"
+      />
+      <datalist id="ent-lotes-list">
+        @for (lote of lotesNomeados(); track lote.lote) {
+          <option [value]="lote.lote"></option>
+        }
+      </datalist>
     </app-form-field>
     <app-form-field label="Quantidade" forId="ent-qtd">
       <input id="ent-qtd" type="number" min="0.0001" step="any" formControlName="quantidade" />
@@ -130,25 +186,41 @@
       <textarea id="ent-obs" rows="2" formControlName="observacao"></textarea>
     </app-form-field>
     <div dialogActions>
-      <app-button type="button" variant="secondary" (clicked)="dialog.set(null)">Cancelar</app-button>
+      <app-button type="button" variant="secondary" (clicked)="fecharDialog()">Cancelar</app-button>
       <app-button type="submit" [loading]="salvando()">Registrar</app-button>
     </div>
   </form>
 </app-dialog>
 
 <!-- Saída -->
-<app-dialog [open]="dialog() === 'saida'" title="Registrar saída" (closed)="dialog.set(null)">
+<app-dialog [open]="dialog() === 'saida'" title="Registrar saída" (closed)="fecharDialog()">
   @if (erroForm(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
   <form class="form" [formGroup]="formSaida" (ngSubmit)="salvarSaida()">
     <app-form-field label="Produto" forId="sai-prod">
       <select id="sai-prod" formControlName="produtoId">
         <option value="">Selecione</option>
-        @for (item of itens(); track item.produtoId) {
-          <option [value]="item.produtoId">{{ item.nome }} ({{ item.codigo }})</option>
+        @for (p of opcoesProdutos(); track p.produtoId) {
+          <option [value]="p.produtoId">
+            {{ p.nome }} ({{ p.codigo }}){{ p.situacao === 'Inativo' ? ' · Inativo' : '' }}
+          </option>
         }
       </select>
     </app-form-field>
-    <p class="muted">Saldo disponível: {{ saldoSaida() }}</p>
+    <app-form-field label="Lote" forId="sai-lote">
+      <select id="sai-lote" formControlName="lote">
+        @if (lotesProdutoSelecionado().length === 0) {
+          <option value="">Sem saldo disponível em lote</option>
+        } @else {
+          @if (lotesProdutoSelecionado().length > 1) {
+            <option [value]="loteNaoSelecionado">Selecione o lote</option>
+          }
+          @for (lote of lotesProdutoSelecionado(); track lote.lote ?? '__SEM_LOTE__') {
+            <option [value]="lote.lote ?? ''">{{ rotuloLote(lote) }}</option>
+          }
+        }
+      </select>
+    </app-form-field>
+    <p class="muted">Saldo disponível no lote: {{ saldoSaida() }}</p>
     <app-form-field label="Quantidade" forId="sai-qtd">
       <input
         id="sai-qtd"
@@ -172,11 +244,11 @@
       <textarea id="sai-obs" rows="2" formControlName="observacao"></textarea>
     </app-form-field>
     <div dialogActions>
-      <app-button type="button" variant="secondary" (clicked)="dialog.set(null)">Cancelar</app-button>
+      <app-button type="button" variant="secondary" (clicked)="fecharDialog()">Cancelar</app-button>
       <app-button
         type="submit"
         [loading]="salvando()"
-        [disabled]="formSaida.controls.quantidade.value > saldoSaida()"
+        [disabled]="saidaBloqueada()"
       >
         Registrar
       </app-button>
@@ -185,14 +257,16 @@
 </app-dialog>
 
 <!-- Ajuste -->
-<app-dialog [open]="dialog() === 'ajuste'" title="Registrar ajuste" (closed)="dialog.set(null)">
+<app-dialog [open]="dialog() === 'ajuste'" title="Registrar ajuste" (closed)="fecharDialog()">
   @if (erroForm(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
   <form class="form" [formGroup]="formAjuste" (ngSubmit)="salvarAjuste()">
     <app-form-field label="Produto" forId="aj-prod">
       <select id="aj-prod" formControlName="produtoId">
         <option value="">Selecione</option>
-        @for (item of itens(); track item.produtoId) {
-          <option [value]="item.produtoId">{{ item.nome }}</option>
+        @for (p of opcoesProdutos(); track p.produtoId) {
+          <option [value]="p.produtoId">
+            {{ p.nome }} ({{ p.codigo }}){{ p.situacao === 'Inativo' ? ' · Inativo' : '' }}
+          </option>
         }
       </select>
     </app-form-field>
@@ -202,8 +276,48 @@
         <option value="Reduzir">Reduzir</option>
       </select>
     </app-form-field>
+    @if (tipoAjusteValor() === 'Reduzir') {
+      <app-form-field label="Lote" forId="aj-lote">
+        <select id="aj-lote" formControlName="lote">
+          @if (lotesProdutoSelecionado().length === 0) {
+            <option value="">Sem saldo disponível em lote</option>
+          } @else {
+            @if (lotesProdutoSelecionado().length > 1) {
+              <option [value]="loteNaoSelecionado">Selecione o lote</option>
+            }
+            @for (lote of lotesProdutoSelecionado(); track lote.lote ?? '__SEM_LOTE__') {
+              <option [value]="lote.lote ?? ''">{{ rotuloLote(lote) }}</option>
+            }
+          }
+        </select>
+      </app-form-field>
+      <p class="muted">Saldo disponível no lote: {{ saldoAjusteReducao() }}</p>
+    } @else {
+      <app-form-field label="Lote (opcional)" forId="aj-lote">
+        <input
+          id="aj-lote"
+          type="text"
+          formControlName="lote"
+          list="aj-lotes-list"
+          maxlength="60"
+          placeholder="Ex.: LOTE-2026-01"
+        />
+        <datalist id="aj-lotes-list">
+          @for (lote of lotesNomeados(); track lote.lote) {
+            <option [value]="lote.lote"></option>
+          }
+        </datalist>
+      </app-form-field>
+    }
     <app-form-field label="Quantidade" forId="aj-qtd">
-      <input id="aj-qtd" type="number" min="0.0001" step="any" formControlName="quantidade" />
+      <input
+        id="aj-qtd"
+        type="number"
+        min="0.0001"
+        step="any"
+        formControlName="quantidade"
+        [attr.max]="tipoAjusteValor() === 'Reduzir' ? saldoAjusteReducao() : null"
+      />
     </app-form-field>
     <app-form-field label="Justificativa" forId="aj-just">
       <textarea id="aj-just" rows="2" formControlName="justificativa"></textarea>
@@ -215,21 +329,23 @@
       <textarea id="aj-obs" rows="2" formControlName="observacao"></textarea>
     </app-form-field>
     <div dialogActions>
-      <app-button type="button" variant="secondary" (clicked)="dialog.set(null)">Cancelar</app-button>
-      <app-button type="submit" [loading]="salvando()">Registrar</app-button>
+      <app-button type="button" variant="secondary" (clicked)="fecharDialog()">Cancelar</app-button>
+      <app-button type="submit" [loading]="salvando()" [disabled]="ajusteReducaoBloqueado()">Registrar</app-button>
     </div>
   </form>
 </app-dialog>
 
 <!-- Histórico -->
-<app-dialog [open]="dialog() === 'historico'" title="Histórico de movimentações" (closed)="dialog.set(null)">
+<app-dialog [open]="dialog() === 'historico'" title="Histórico de movimentações" (closed)="fecharDialog()">
   @if (erroForm(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
-  <form class="form filters" [formGroup]="histFiltro" (ngSubmit)="carregarHistorico()">
+  <form class="form filters" [formGroup]="histFiltro" (ngSubmit)="filtrarHistorico()">
     <app-form-field label="Produto" forId="hi-prod">
       <select id="hi-prod" formControlName="produtoId">
         <option value="">Todos</option>
-        @for (item of itens(); track item.produtoId) {
-          <option [value]="item.produtoId">{{ item.nome }}</option>
+        @for (p of opcoesProdutos(); track p.produtoId) {
+          <option [value]="p.produtoId">
+            {{ p.nome }} ({{ p.codigo }}){{ p.situacao === 'Inativo' ? ' · Inativo' : '' }}
+          </option>
         }
       </select>
     </app-form-field>
@@ -240,6 +356,15 @@
         <option value="Saida">Saída</option>
         <option value="Ajuste">Ajuste</option>
       </select>
+    </app-form-field>
+    <app-form-field label="Lote" forId="hi-lote">
+      <input
+        id="hi-lote"
+        type="text"
+        formControlName="lote"
+        maxlength="60"
+        placeholder="Filtrar por lote..."
+      />
     </app-form-field>
     <app-form-field label="De" forId="hi-de">
       <input id="hi-de" type="date" formControlName="periodoInicial" />
@@ -252,7 +377,7 @@
       <app-button
         type="button"
         variant="secondary"
-        (clicked)="histFiltro.reset({produtoId:'',tipo:'',periodoInicial:'',periodoFinal:''}); carregarHistorico()"
+        (clicked)="limparHistorico()"
       >
         Limpar
       </app-button>
@@ -265,6 +390,7 @@
           <th>Data</th>
           <th>ID</th>
           <th>Produto</th>
+          <th>Lote</th>
           <th>Tipo</th>
           <th>Motivo</th>
           <th>Qtd</th>
@@ -278,18 +404,31 @@
             <td>{{ fmtDate(m.data) }}</td>
             <td>{{ m.codigo }}</td>
             <td>{{ m.produtoNome }}</td>
+            <td>{{ m.lote || 'Sem lote' }}</td>
             <td>{{ m.tipo }}</td>
             <td>{{ m.motivo || m.justificativa || '—' }}</td>
             <td>{{ m.tipo === 'Saida' || m.tipoAjuste === 'Reduzir' ? '-' : '+' }}{{ m.quantidade }}</td>
-            <td>{{ m.saldoPosterior }}</td>
+            <td>{{ saldoAposTexto(m) }}</td>
             <td>
               <app-button type="button" variant="ghost" (clicked)="ajustarDeHistorico(m)">
                 Ajustar
               </app-button>
             </td>
           </tr>
+        } @empty {
+          <tr>
+            <td colspan="9" class="muted hist-empty">Nenhuma movimentação encontrada.</td>
+          </tr>
         }
       </tbody>
     </table>
   </div>
+  @if (histTotal() > 0) {
+    <app-pagination
+      [totalItems]="histTotal()"
+      [pageSize]="tamanhoPagina"
+      [page]="histPagina()"
+      (pageChange)="irParaPaginaHistorico($event)"
+    />
+  }
 </app-dialog>
