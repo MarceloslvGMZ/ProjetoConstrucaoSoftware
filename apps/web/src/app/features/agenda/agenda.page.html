@@ -15,65 +15,64 @@
     </app-alert>
   }
 
-  <div class="agenda-grid">
-    <section class="surface-card week">
-      <div class="week__head">
-        <h2>Este mês</h2>
-        <div class="mes-nav">
-          <app-button type="button" variant="ghost" (clicked)="mesAnterior()">‹</app-button>
-          <strong class="mes-label">{{ mesLabel() }}</strong>
-          <app-button type="button" variant="ghost" (clicked)="mesProximo()">›</app-button>
-        </div>
+  <section class="filters surface-card">
+    <div class="filters__head">
+      <h2>Este mês</h2>
+      <div class="mes-nav">
+        <app-button type="button" variant="ghost" (clicked)="mesAnterior()">‹</app-button>
+        <strong class="mes-label">{{ mesLabel() }}</strong>
+        <app-button type="button" variant="ghost" (clicked)="mesProximo()">›</app-button>
       </div>
+    </div>
 
-      <div class="week__filters">
-        <label class="dia-filtro">
-          Selecionar dia
-          <input
-            type="date"
-            [value]="diaSelecionado() ?? ''"
-            (input)="selecionarDia($any($event.target).value)"
-            (change)="selecionarDia($any($event.target).value)"
-          />
-        </label>
+    <div class="filters__grid">
+      <label class="filter">
+        Selecionar dia
+        <input
+          type="date"
+          [value]="diaSelecionado() ?? ''"
+          (input)="selecionarDia($any($event.target).value)"
+          (change)="selecionarDia($any($event.target).value)"
+        />
+      </label>
 
-        <label class="dia-filtro">
-          Cliente
-          <input
-            type="text"
-            [(ngModel)]="filtroCliente"
-            (ngModelChange)="aoAlterarFiltroTexto()"
-            name="filtroCliente"
-            placeholder="Nome do cliente"
-          />
-        </label>
+      <label class="filter">
+        Cliente
+        <input
+          type="text"
+          [(ngModel)]="filtroCliente"
+          (ngModelChange)="aoAlterarFiltroTexto()"
+          name="filtroCliente"
+          placeholder="Nome do cliente"
+        />
+      </label>
 
-        <label class="dia-filtro">
-          Situação
-          <select
-            [(ngModel)]="filtroSituacao"
-            (ngModelChange)="aplicarFiltros()"
-            name="filtroSituacao"
-          >
-            <option value="">Todas as situações</option>
-            @for (s of situacoes; track s) {
-              <option [value]="s">{{ s }}</option>
-            }
-          </select>
-        </label>
-
-        <div class="week__actions">
-          <app-button type="button" (clicked)="aplicarFiltros()">Filtrar</app-button>
-          @if (diaSelecionado() || filtroCliente || filtroSituacao) {
-            <app-button type="button" variant="ghost" (clicked)="limparFiltros()">
-              Limpar
-            </app-button>
+      <label class="filter">
+        Situação
+        <select
+          [(ngModel)]="filtroSituacao"
+          (ngModelChange)="aplicarFiltros()"
+          name="filtroSituacao"
+        >
+          <option value="">Todas as situações</option>
+          @for (s of situacoes; track s) {
+            <option [value]="s">{{ s }}</option>
           }
-        </div>
-      </div>
-    </section>
+        </select>
+      </label>
 
-    <section class="surface-card commits">
+      <div class="filters__actions">
+        <app-button type="button" (clicked)="aplicarFiltros()">Filtrar</app-button>
+        @if (diaSelecionado() || filtroCliente || filtroSituacao) {
+          <app-button type="button" variant="ghost" (clicked)="limparFiltros()">
+            Limpar
+          </app-button>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="commits surface-card">
       <div class="commits__head">
         <h2>Compromissos agendados</h2>
       </div>
@@ -134,8 +133,7 @@
           />
         }
       }
-    </section>
-  </div>
+  </section>
 </section>
 
 <app-dialog
