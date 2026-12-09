@@ -65,19 +65,19 @@
             description="Quando houver propostas no período, elas aparecem aqui."
           />
         } @else {
-          <ul class="recent-list">
+          <ul class="list-stack">
             @for (o of ind.orcamentosRecentes; track o.id) {
-              <li class="recent-item">
-                <span class="recent-item__icon" aria-hidden="true">📄</span>
-                <div class="recent-item__body">
+              <li class="list-row recent-item">
+                <span class="entity-icon" aria-hidden="true">📄</span>
+                <div class="list-row__body">
                   <a [routerLink]="['/orcamentos', o.id]" class="recent-item__name">
                     {{ o.clienteNome }}
                   </a>
-                  <p class="recent-item__meta">
+                  <p class="list-row__meta">
                     #ORC-{{ o.numero }} · {{ date(o.criadoEm) }}
                   </p>
                 </div>
-                <div class="recent-item__side">
+                <div class="list-row__side">
                   <strong>{{ money(o.valorTotal) }}</strong>
                   <app-status-badge [label]="o.situacao" [tone]="tone(o.situacao)" />
                 </div>

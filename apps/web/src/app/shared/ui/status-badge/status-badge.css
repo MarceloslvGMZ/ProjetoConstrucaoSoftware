@@ -16,12 +16,12 @@
 
 .badge--positive {
   background: var(--color-positive-soft);
-  color: #1f6b52;
+  color: var(--color-positive-ink);
 }
 
 .badge--attention {
   background: var(--color-attention-soft);
-  color: #b04d72;
+  color: var(--color-attention-ink);
 }
 
 .badge--muted {

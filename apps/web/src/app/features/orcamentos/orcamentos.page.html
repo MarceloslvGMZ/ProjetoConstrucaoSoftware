@@ -11,9 +11,9 @@
   <section class="filters surface-card">
     <div class="filters__head">
       <h2>Consultar orçamentos</h2>
-      <button type="button" class="linkish" (click)="limpar()">Limpar filtros</button>
+      <button type="button" class="link-quiet" (click)="limpar()">Limpar filtros</button>
     </div>
-    <div class="filters__grid">
+    <div class="filters__grid filters__grid--5">
       <label class="filter">Número do orçamento
         <input
           type="number"
@@ -77,19 +77,19 @@
     } @else if (total() === 0) {
       <app-empty-state kind="empty" />
     } @else {
-      <ul class="quote-list">
+      <ul class="list-stack">
         @for (o of lista(); track o.id) {
-          <li class="quote-item">
-            <span class="quote-item__icon" aria-hidden="true">📄</span>
-            <div class="quote-item__body">
+          <li class="list-row quote-item">
+            <span class="entity-icon" aria-hidden="true">📄</span>
+            <div class="list-row__body">
               <strong>{{ o.cliente.nome }}</strong>
               <p>#ORC-{{ o.numero }} · {{ date(o.criadoEm) }}</p>
             </div>
-            <div class="quote-item__side">
+            <div class="list-row__side">
               <strong>{{ money(o.valorTotal) }}</strong>
               <app-status-badge [label]="o.situacao" [tone]="tone(o.situacao)" />
             </div>
-            <div class="quote-item__actions">
+            <div class="list-row__actions">
               <app-button type="button" variant="secondary" (clicked)="editar(o.id)">
                 Alterar
               </app-button>

@@ -14,18 +14,18 @@
 .stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
+  gap: var(--space-section);
   margin-bottom: 1.25rem;
 }
 
 .boards {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(16rem, 0.9fr);
-  gap: 1rem;
+  gap: var(--space-section);
 }
 
 .board {
-  padding: 1.15rem 1.2rem 1.25rem;
+  padding: var(--space-panel);
 }
 
 .board__head {
@@ -38,8 +38,10 @@
 
 .board__head h2 {
   margin: 0;
+  font-family: var(--font-display);
   font-size: 1.05rem;
   font-weight: 750;
+  letter-spacing: -0.02em;
 }
 
 .board__head a {
@@ -49,53 +51,13 @@
   text-decoration: none;
 }
 
-.recent-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-
 .recent-item {
-  display: grid;
   grid-template-columns: auto 1fr auto;
-  gap: 0.85rem;
-  align-items: center;
-  padding: 0.9rem 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.recent-item:first-child {
-  border-top: 0;
-  padding-top: 0.2rem;
-}
-
-.recent-item__icon {
-  display: inline-grid;
-  place-items: center;
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: 10px;
-  background: var(--color-neutral);
 }
 
 .recent-item__name {
   font-weight: 700;
   text-decoration: none;
-}
-
-.recent-item__meta {
-  margin: 0.2rem 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-}
-
-.recent-item__side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.35rem;
 }
 
 .quick {
@@ -110,14 +72,14 @@
   gap: 0.85rem;
   padding: 0.9rem 0.95rem;
   border: 1px solid var(--color-border);
-  border-radius: 14px;
+  border-radius: var(--radius-soft);
   text-decoration: none;
   color: inherit;
-  background: #fafafa;
+  background: var(--color-surface-soft);
 }
 
 .quick__item:hover {
-  background: #f4f4f4;
+  background: var(--color-neutral);
 }
 
 .quick__icon {
@@ -131,12 +93,12 @@
 
 .quick__icon--green {
   background: var(--color-positive-soft);
-  color: #1f6b52;
+  color: var(--color-positive-ink);
 }
 
 .quick__icon--pink {
   background: var(--color-attention-soft);
-  color: #b04d72;
+  color: var(--color-attention-ink);
 }
 
 .quick__icon--dark {
@@ -180,7 +142,7 @@
     grid-template-columns: auto 1fr;
   }
 
-  .recent-item__side {
+  .recent-item .list-row__side {
     grid-column: 2;
     align-items: flex-start;
     flex-direction: row;

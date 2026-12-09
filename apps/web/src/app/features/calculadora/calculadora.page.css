@@ -1,12 +1,12 @@
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(16rem, 0.85fr);
-  gap: 1rem;
+  gap: var(--space-section);
   align-items: start;
 }
 
 .workspace {
-  padding: 1.15rem 1.2rem 1.35rem;
+  padding: var(--space-panel);
 }
 
 .tabs {
@@ -71,8 +71,8 @@
 .acab {
   text-align: left;
   border: 1.5px solid var(--color-border);
-  border-radius: 14px;
-  background: #fff;
+  border-radius: var(--radius-soft);
+  background: var(--color-surface);
   padding: 0.95rem 1rem;
   cursor: pointer;
   display: flex;

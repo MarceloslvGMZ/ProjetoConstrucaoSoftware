@@ -25,7 +25,7 @@
       </div>
     </div>
 
-    <div class="filters__grid">
+    <div class="filters__grid filters__grid--3">
       <label class="filter">
         Selecionar dia
         <input
@@ -72,67 +72,73 @@
     </div>
   </section>
 
-  <section class="commits surface-card">
-      <div class="commits__head">
-        <h2>Compromissos agendados</h2>
-      </div>
-
-      @if (carregando()) {
-        <app-loading-state label="Carregando agenda…" />
-      } @else if (lista().length === 0) {
-        <app-empty-state
-          kind="empty"
-          title="Nenhum agendamento"
-          description="Crie um compromisso a partir de um orçamento aprovado."
-        >
-          <app-button type="button" (clicked)="abrirNovo()">Novo compromisso</app-button>
-        </app-empty-state>
-      } @else {
-        <ul class="commit-list">
-          @for (a of lista(); track a.id) {
-            <li class="commit-item" [class.commit-item--attention]="a.situacao === 'Cancelado' || a.situacao === 'Agendado'">
-              <div class="commit-item__time">
-                <span>{{ hora(a.dataInicio) }}</span>
-                <small>{{ diaCurto(a.dataInicio) }}</small>
-              </div>
-              <div class="commit-item__bar" aria-hidden="true"></div>
-              <div class="commit-item__body">
-                <strong>{{ a.tipoServico }} — {{ a.clienteNome }}</strong>
-                <p>{{ a.enderecoObra }}</p>
-                <p class="muted">#ORC-{{ a.numeroOrcamento }} · {{ money(a.valorAcordado) }}</p>
-              </div>
-              <app-status-badge [label]="a.situacao" [tone]="tone(a.situacao)" />
-              <div class="commit-item__actions">
-                <app-button type="button" variant="secondary" (clicked)="abrirEditar(a)">
-                  Alterar
-                </app-button>
-                <app-button
-                  type="button"
-                  variant="destructive"
-                  [disabled]="!podeExcluir(a)"
-                  [attr.title]="
-                    podeExcluir(a)
-                      ? 'Excluir agendamento'
-                      : 'Não é permitido excluir agendamentos Em Andamento ou Concluído'
-                  "
-                  (clicked)="pedirExcluir(a)"
-                >
-                  Excluir
-                </app-button>
-              </div>
-            </li>
-          }
-        </ul>
-
-        @if (total() > 0) {
-          <app-pagination
-            [totalItems]="total()"
-            [pageSize]="tamanhoPagina"
-            [page]="pagina()"
-            (pageChange)="irParaPagina($event)"
-          />
-        }
+  <section class="results surface-card">
+    <div class="results__head">
+      <h2>Compromissos agendados</h2>
+      @if (total() > 0) {
+        <span class="results__count">{{ total() }} resultados</span>
       }
+    </div>
+
+    @if (carregando()) {
+      <app-loading-state label="Carregando agenda…" />
+    } @else if (lista().length === 0) {
+      <app-empty-state
+        kind="empty"
+        title="Nenhum agendamento"
+        description="Crie um compromisso a partir de um orçamento aprovado."
+      >
+        <app-button type="button" (clicked)="abrirNovo()">Novo compromisso</app-button>
+      </app-empty-state>
+    } @else {
+      <ul class="soft-stack">
+        @for (a of lista(); track a.id) {
+          <li
+            class="soft-row commit-item"
+            [class.commit-item--attention]="a.situacao === 'Cancelado' || a.situacao === 'Agendado'"
+          >
+            <div class="commit-item__time">
+              <span>{{ hora(a.dataInicio) }}</span>
+              <small>{{ diaCurto(a.dataInicio) }}</small>
+            </div>
+            <div class="commit-item__bar" aria-hidden="true"></div>
+            <div class="list-row__body">
+              <strong>{{ a.tipoServico }} — {{ a.clienteNome }}</strong>
+              <p>{{ a.enderecoObra }}</p>
+              <p class="muted">#ORC-{{ a.numeroOrcamento }} · {{ money(a.valorAcordado) }}</p>
+            </div>
+            <app-status-badge [label]="a.situacao" [tone]="tone(a.situacao)" />
+            <div class="list-row__actions">
+              <app-button type="button" variant="secondary" (clicked)="abrirEditar(a)">
+                Alterar
+              </app-button>
+              <app-button
+                type="button"
+                variant="destructive"
+                [disabled]="!podeExcluir(a)"
+                [attr.title]="
+                  podeExcluir(a)
+                    ? 'Excluir agendamento'
+                    : 'Não é permitido excluir agendamentos Em Andamento ou Concluído'
+                "
+                (clicked)="pedirExcluir(a)"
+              >
+                Excluir
+              </app-button>
+            </div>
+          </li>
+        }
+      </ul>
+
+      @if (total() > 0) {
+        <app-pagination
+          [totalItems]="total()"
+          [pageSize]="tamanhoPagina"
+          [page]="pagina()"
+          (pageChange)="irParaPagina($event)"
+        />
+      }
+    }
   </section>
 </section>
 
