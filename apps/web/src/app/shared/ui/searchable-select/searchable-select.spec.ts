@@ -578,4 +578,210 @@ describe('SearchableSelect', () => {
     fixture.detectChanges();
     expect(obterPainel()).toBeNull();
   }));
+
+  it('nao deve permitir ArrowDown/Enter acionarem opcoes antigas durante digitacao/debounce ou carregamento', fakeAsync(() => {
+    const reqPvc$ = new Subject<SearchableSelectResult<ItemTeste>>();
+    const opcoesIniciais = criarOpcoes(2);
+    host.control.setValue('id-1');
+    host.selectedOption.set(opcoesIniciais[0]);
+    host.loadOptions.set((termo: string) => {
+      if (termo === '') {
+        return of({ items: opcoesIniciais, total: 2 });
+      }
+      return reqPvc$.asObservable();
+    });
+    fixture.detectChanges();
+
+    obterTrigger().click();
+    fixture.detectChanges();
+
+    // Item pré-selecionado começa ativo
+    expect(obterOpcoes()[0].classList.contains('select__option--active')).toBeTrue();
+
+    // Ao digitar, zera o destaque imediatamente e ignora Enter/ArrowDown no debounce
+    const input = obterInputBusca();
+    input.value = 'pvc';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(
+      obterOpcoes().some((el) => el.classList.contains('select__option--active')),
+    ).toBeFalse();
+
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(host.control.value).toBe('id-1');
+    expect(obterPainel()).not.toBeNull();
+
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(host.control.value).toBe('id-1');
+    expect(obterPainel()).not.toBeNull();
+
+    // Durante carregamento ("Carregando…"), também ignora ArrowDown/Enter
+    tick(250);
+    fixture.detectChanges();
+    expect(obterPainel()?.textContent).toContain('Carregando…');
+
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(host.control.value).toBe('id-1');
+    expect(obterPainel()).not.toBeNull();
+
+    // Após resposta chegar, navegação volta a selecionar normalmente
+    const novos = [
+      {
+        value: 'pvc-novo',
+        label: 'PVC Novo',
+        data: { id: 'pvc-novo', codigo: 'PVC' },
+      },
+    ];
+    reqPvc$.next({ items: novos, total: 1 });
+    fixture.detectChanges();
+
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(host.control.value).toBe('pvc-novo');
+    expect(obterPainel()).toBeNull();
+  }));
+
+  it('deve manter painel aberto ao tabular ate Tentar novamente e restaurar foco ao input de busca ao tentar novamente', () => {
+    const reqRetry$ = new Subject<SearchableSelectResult<ItemTeste>>();
+    let chamadas = 0;
+    host.loadOptions.set(() => {
+      chamadas += 1;
+      if (chamadas === 1) {
+        return throwError(() => new Error('Falha'));
+      }
+      return reqRetry$.asObservable();
+    });
+    fixture.detectChanges();
+
+    obterTrigger().click();
+    fixture.detectChanges();
+
+    const input = obterInputBusca();
+    const retryBtn = obterPainel()!.querySelector(
+      '.select__retry',
+    ) as HTMLButtonElement;
+    expect(retryBtn).not.toBeNull();
+
+    // Tab do input para o botão de retry não fecha o painel
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey: false,
+        bubbles: true,
+      }),
+    );
+    fixture.detectChanges();
+    expect(obterPainel()).not.toBeNull();
+
+    // Shift+Tab do botão de retry de volta ao input não fecha o painel
+    retryBtn.focus();
+    retryBtn.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey: true,
+        bubbles: true,
+      }),
+    );
+    fixture.detectChanges();
+    expect(obterPainel()).not.toBeNull();
+
+    // Clicar em Tentar novamente devolve foco ao input mesmo antes da resposta
+    retryBtn.focus();
+    retryBtn.click();
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(obterInputBusca());
+    expect(obterPainel()?.textContent).toContain('Carregando…');
+
+    reqRetry$.next({ items: criarOpcoes(1), total: 1 });
+    fixture.detectChanges();
+
+    const inputAtual = obterInputBusca();
+    inputAtual.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+    inputAtual.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(host.control.value).toBe('id-1');
+
+    // Tab para fora do painel (quando não há mais focáveis após input) fecha o painel
+    host.loadOptions.set(() => throwError(() => new Error('Falha 2')));
+    chamadas = 0;
+    obterTrigger().click();
+    fixture.detectChanges();
+    const retryBtn2 = obterPainel()!.querySelector(
+      '.select__retry',
+    ) as HTMLButtonElement;
+    retryBtn2.focus();
+    retryBtn2.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey: false,
+        bubbles: true,
+      }),
+    );
+    fixture.detectChanges();
+    expect(obterPainel()).toBeNull();
+  });
+
+  it('deve permitir destacar e acionar a opcao allowClear via teclado', () => {
+    const itens = criarOpcoes(2);
+    host.allowClear.set(true);
+    host.placeholder.set('Todos');
+    host.clearLabel.set('Todos');
+    host.control.setValue('id-1');
+    host.selectedOption.set(itens[0]);
+    host.loadOptions.set(() => of({ items: itens, total: 2 }));
+    fixture.detectChanges();
+
+    obterTrigger().click();
+    fixture.detectChanges();
+
+    // Com id-1 selecionado, ArrowUp move o destaque para a opção de limpar (Todos)
+    const input = obterInputBusca();
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }),
+    );
+    fixture.detectChanges();
+
+    const opcoes = obterOpcoes();
+    const limparBtn = opcoes[0];
+    expect(limparBtn.textContent?.trim()).toBe('Todos');
+    expect(limparBtn.classList.contains('select__option--active')).toBeTrue();
+    expect(limparBtn.id).toBeTruthy();
+    expect(input.getAttribute('aria-activedescendant')).toBe(limparBtn.id);
+
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    fixture.detectChanges();
+
+    expect(host.control.value).toBe('');
+    expect(host.ultimoSelecionado).toBeNull();
+    expect(obterPainel()).toBeNull();
+    expect(obterTrigger().textContent).toContain('Todos');
+  });
 });

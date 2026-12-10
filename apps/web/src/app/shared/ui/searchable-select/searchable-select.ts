@@ -84,10 +84,12 @@ export class SearchableSelect<T = unknown>
   readonly selectionChange = output<SearchableSelectOption<T> | null>();
 
   readonly listboxId = `searchable-select-listbox-${++SearchableSelect.nextId}`;
+  readonly idOpcaoLimpar = `${this.listboxId}-opt-clear`;
 
   readonly aberto = signal(false);
   readonly termo = signal('');
   readonly carregando = signal(false);
+  readonly aguardandoDebounce = signal(false);
   readonly erro = signal<string | null>(null);
   readonly opcoes = signal<SearchableSelectOption<T>[]>([]);
   readonly total = signal(0);
@@ -127,13 +129,21 @@ export class SearchableSelect<T = unknown>
     () => this.opcaoResolvida()?.label ?? this.placeholder(),
   );
 
+  readonly offsetOpcoes = computed(() => (this.allowClear() ? 1 : 0));
+  readonly totalNavegaveis = computed(
+    () => this.offsetOpcoes() + this.opcoes().length,
+  );
+
   readonly activeDescendantId = computed(() => {
-    const idx = this.indiceAtivo();
-    const lista = this.opcoes();
-    if (!this.aberto() || idx < 0 || idx >= lista.length) {
+    if (
+      !this.aberto() ||
+      this.aguardandoDebounce() ||
+      this.carregando() ||
+      this.erro()
+    ) {
       return null;
     }
-    return this.idOpcao(idx);
+    return this.idPorIndiceNavegavel(this.indiceAtivo());
   });
 
   private readonly hostRef = inject(ElementRef<HTMLElement>);
@@ -232,9 +242,11 @@ export class SearchableSelect<T = unknown>
       .pipe(
         switchMap((cmd) => {
           if (cmd.tipo === 'cancelar') {
+            this.aguardandoDebounce.set(false);
             this.carregando.set(false);
             return EMPTY;
           }
+          this.aguardandoDebounce.set(false);
           this.carregando.set(true);
           this.erro.set(null);
           return defer(() => this.loadOptions()(cmd.termo)).pipe(
@@ -316,6 +328,8 @@ export class SearchableSelect<T = unknown>
     const valor = (event.target as HTMLInputElement).value;
     this.termo.set(valor);
     this.erro.set(null);
+    this.indiceAtivo.set(-1);
+    this.aguardandoDebounce.set(true);
     this.buscaDigitada$.next(valor);
   }
 
@@ -323,6 +337,8 @@ export class SearchableSelect<T = unknown>
     if (!this.aberto()) {
       return;
     }
+    this.aguardandoDebounce.set(false);
+    this.searchInputRef()?.nativeElement.focus({ preventScroll: true });
     this.disparoImediato$.next(this.termo());
   }
 
@@ -370,6 +386,7 @@ export class SearchableSelect<T = unknown>
     this.termo.set('');
     this.erro.set(null);
     this.indiceAtivo.set(-1);
+    this.aguardandoDebounce.set(false);
     this.atualizarPosicao();
     this.aberto.set(true);
     this.anexarListenersGlobais();
@@ -381,6 +398,7 @@ export class SearchableSelect<T = unknown>
       return;
     }
     this.cancelarBusca$.next();
+    this.aguardandoDebounce.set(false);
     this.aberto.set(false);
     this.indiceAtivo.set(-1);
     this.removerListenersGlobais();
@@ -391,17 +409,23 @@ export class SearchableSelect<T = unknown>
   }
 
   private tratarTeclaAberta(event: KeyboardEvent): void {
+    const listaBloqueada =
+      this.aguardandoDebounce() || this.carregando() || Boolean(this.erro());
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault();
-        this.moverDestaque(1);
+        if (!listaBloqueada) {
+          this.moverDestaque(1);
+        }
         break;
       case 'ArrowUp':
         event.preventDefault();
-        this.moverDestaque(-1);
+        if (!listaBloqueada) {
+          this.moverDestaque(-1);
+        }
         break;
       case 'Enter':
-        this.confirmarDestaque(event);
+        this.confirmarDestaque(event, listaBloqueada);
         break;
       case 'Escape':
         event.preventDefault();
@@ -409,7 +433,7 @@ export class SearchableSelect<T = unknown>
         this.fechar(true);
         break;
       case 'Tab':
-        this.fechar(false);
+        this.tratarTab(event);
         break;
       default:
         break;
@@ -417,35 +441,83 @@ export class SearchableSelect<T = unknown>
   }
 
   private moverDestaque(delta: number): void {
-    const lista = this.opcoes();
-    if (!lista.length) {
+    const total = this.totalNavegaveis();
+    if (total === 0) {
       return;
     }
     const atual = this.indiceAtivo();
-    const proximo =
-      atual < 0
-        ? delta > 0
-          ? 0
-          : lista.length - 1
-        : (atual + delta + lista.length) % lista.length;
+    let proximo: number;
+    if (atual < 0) {
+      proximo = delta > 0 ? 0 : total - 1;
+    } else {
+      proximo = (atual + delta + total) % total;
+    }
     this.indiceAtivo.set(proximo);
-    document
-      .getElementById(this.idOpcao(proximo))
-      ?.scrollIntoView?.({ block: 'nearest' });
+    const id = this.idPorIndiceNavegavel(proximo);
+    if (id) {
+      document.getElementById(id)?.scrollIntoView?.({ block: 'nearest' });
+    }
   }
 
-  private confirmarDestaque(event: KeyboardEvent): void {
-    const lista = this.opcoes();
-    const idx = this.indiceAtivo();
-    if (idx >= 0 && idx < lista.length) {
-      event.preventDefault();
-      this.selecionar(lista[idx]);
+  private confirmarDestaque(
+    event: KeyboardEvent,
+    listaBloqueada: boolean,
+  ): void {
+    const alvo = event.target as HTMLElement | null;
+    if (listaBloqueada) {
+      if (alvo?.tagName === 'INPUT') {
+        event.preventDefault();
+      }
       return;
     }
-    const alvo = event.target as HTMLElement | null;
+    const idx = this.indiceAtivo();
+    if (this.allowClear() && idx === 0) {
+      event.preventDefault();
+      this.limparSelecao();
+      return;
+    }
+    const lista = this.opcoes();
+    const idxLista = idx - this.offsetOpcoes();
+    if (idxLista >= 0 && idxLista < lista.length) {
+      event.preventDefault();
+      this.selecionar(lista[idxLista]);
+      return;
+    }
     if (alvo?.tagName === 'INPUT') {
       event.preventDefault();
     }
+  }
+
+  private tratarTab(event: KeyboardEvent): void {
+    const focaveis = this.focaveisPainel();
+    if (!focaveis.length) {
+      this.fechar(false);
+      return;
+    }
+    const alvo =
+      (event.target as HTMLElement | null) ??
+      (document.activeElement as HTMLElement | null);
+    const indice = alvo ? focaveis.indexOf(alvo) : -1;
+    if (indice === -1) {
+      this.fechar(false);
+      return;
+    }
+    const proximo = event.shiftKey ? indice - 1 : indice + 1;
+    if (proximo < 0 || proximo >= focaveis.length) {
+      this.fechar(false);
+    }
+  }
+
+  private focaveisPainel(): HTMLElement[] {
+    const painelEl = this.painelRef()?.nativeElement;
+    if (!painelEl) {
+      return [];
+    }
+    const selector =
+      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return Array.from(painelEl.querySelectorAll<HTMLElement>(selector)).filter(
+      (el) => !el.hasAttribute('disabled') && el.tabIndex !== -1,
+    );
   }
 
   private calcularIndiceInicial(itens: SearchableSelectOption<T>[]): number {
@@ -453,7 +525,18 @@ export class SearchableSelect<T = unknown>
     if (!atual) {
       return -1;
     }
-    return itens.findIndex((item) => item.value === atual);
+    const idx = itens.findIndex((item) => item.value === atual);
+    return idx >= 0 ? idx + this.offsetOpcoes() : -1;
+  }
+
+  private idPorIndiceNavegavel(indice: number): string | null {
+    if (indice < 0 || indice >= this.totalNavegaveis()) {
+      return null;
+    }
+    if (this.allowClear() && indice === 0) {
+      return this.idOpcaoLimpar;
+    }
+    return this.idOpcao(indice - this.offsetOpcoes());
   }
 
   private atualizarPosicao(): void {

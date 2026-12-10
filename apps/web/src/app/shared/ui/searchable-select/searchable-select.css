@@ -164,6 +164,11 @@
   font-weight: 600;
 }
 
+.select__option--selected.select__option--active {
+  outline: 2px solid var(--color-positive);
+  outline-offset: -2px;
+}
+
 .select__option--clear {
   color: var(--color-text-muted);
   border-bottom: 1px solid var(--color-border);

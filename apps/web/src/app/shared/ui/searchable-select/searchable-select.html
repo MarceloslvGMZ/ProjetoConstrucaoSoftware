@@ -98,9 +98,12 @@
               type="button"
               tabindex="-1"
               class="select__option select__option--clear"
+              [id]="idOpcaoLimpar"
               role="option"
               [attr.aria-selected]="!valorAtual()"
+              [class.select__option--active]="indiceAtivo() === 0"
               [class.select__option--selected]="!valorAtual()"
+              (mouseenter)="indiceAtivo.set(0)"
               (click)="limparSelecao()"
             >
               {{ clearLabel() }}
@@ -120,9 +123,9 @@
                 [id]="idOpcao(i)"
                 role="option"
                 [attr.aria-selected]="opt.value === valorAtual()"
-                [class.select__option--active]="i === indiceAtivo()"
+                [class.select__option--active]="i + offsetOpcoes() === indiceAtivo()"
                 [class.select__option--selected]="opt.value === valorAtual()"
-                (mouseenter)="indiceAtivo.set(i)"
+                (mouseenter)="indiceAtivo.set(i + offsetOpcoes())"
                 (click)="selecionar(opt)"
               >
                 <span class="select__option-label">{{ opt.label }}</span>
