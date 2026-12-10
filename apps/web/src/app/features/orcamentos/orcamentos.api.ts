@@ -6,6 +6,11 @@ import {
   PaginacaoMetaDto,
   aplicarParamsPaginacao,
 } from '../../shared/ui/pagination/paginacao-api';
+import {
+  SeletorQuery,
+  SeletorRespostaDto,
+  aplicarParamsSeletor,
+} from '../../shared/ui/searchable-select/seletor-api';
 
 export type SituacaoOrcamento =
   | 'Rascunho'
@@ -79,9 +84,13 @@ export class OrcamentosApi {
     return this.http.get<OrcamentosListaDto>(apiUrl('/orcamentos'), { params });
   }
 
-  aprovados(): Observable<OrcamentoDto[]> {
-    return this.http.get<OrcamentoDto[]>(
+  aprovados(
+    opts: SeletorQuery = {},
+  ): Observable<SeletorRespostaDto<OrcamentoDto>> {
+    const params = aplicarParamsSeletor(new HttpParams(), opts);
+    return this.http.get<SeletorRespostaDto<OrcamentoDto>>(
       apiUrl('/orcamentos/aprovados-para-agendamento'),
+      { params },
     );
   }
 

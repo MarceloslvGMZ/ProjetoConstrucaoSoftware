@@ -1,10 +1,11 @@
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import {
   FormBuilder,
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Observable, map } from 'rxjs';
 import { mensagemErroApi } from '../../core/auth/api-error';
 import { formatCurrency, formatDate } from '../../core/format';
 import { PageHeader } from '../../layout/page-header/page-header';
@@ -13,6 +14,12 @@ import { Button } from '../../shared/ui/button/button';
 import { FormField } from '../../shared/ui/form-field/form-field';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
 import { Panel } from '../../shared/ui/panel/panel';
+import {
+  SearchableSelect,
+  SearchableSelectOption,
+  SearchableSelectResult,
+} from '../../shared/ui/searchable-select/searchable-select';
+import { SELETOR_LIMITE_PADRAO } from '../../shared/ui/searchable-select/seletor-api';
 import { CalculoDto, CalculosApi } from '../calculadora/calculos.api';
 import {
   cpfCnpjOpcionalValidator,
@@ -40,6 +47,7 @@ import {
     Panel,
     Alert,
     LoadingState,
+    SearchableSelect,
   ],
   templateUrl: './orcamento-form.page.html',
   styleUrl: './orcamento-form.page.css',
@@ -65,9 +73,30 @@ export class OrcamentoFormPage implements OnInit {
   readonly carregando = signal(false);
   readonly salvando = signal(false);
   readonly erro = signal<string | null>(null);
-  readonly calculos = signal<CalculoDto[]>([]);
   readonly calculoSelecionado = signal<CalculoDto | null>(null);
+  readonly calculoSelecionadoOpcao = computed<
+    SearchableSelectOption<CalculoDto> | null
+  >(() => {
+    const c = this.calculoSelecionado();
+    return c ? { value: c.id, label: this.rotuloCalculo(c), data: c } : null;
+  });
   readonly orcamento = signal<OrcamentoDto | null>(null);
+
+  readonly carregarCalculos = (
+    termo: string,
+  ): Observable<SearchableSelectResult<CalculoDto>> =>
+    this.calculosApi
+      .listar({ busca: termo, limit: SELETOR_LIMITE_PADRAO })
+      .pipe(
+        map((res) => ({
+          items: res.itens.map((c) => ({
+            value: c.id,
+            label: this.rotuloCalculo(c),
+            data: c,
+          })),
+          total: res.total,
+        })),
+      );
 
   readonly form = this.fb.nonNullable.group({
     calculoMateriaisId: ['', Validators.required],
@@ -105,10 +134,6 @@ export class OrcamentoFormPage implements OnInit {
       }
     }
 
-    this.calculosApi.listar().subscribe({
-      next: (lista) => this.calculos.set(lista),
-    });
-
     if (id) {
       this.carregarExistente(id, calculoId ?? undefined);
       return;
@@ -131,6 +156,10 @@ export class OrcamentoFormPage implements OnInit {
       return `${nome} · ${c.tipoAcabamento} · ${c.areaTotalM2} m² · ${this.money(c.valorEstimadoTotal)}`;
     }
     return `${c.tipoAcabamento} · ${c.areaTotalM2} m² · ${this.money(c.valorEstimadoTotal)} · ${formatDate(c.dataCalculo)}`;
+  }
+
+  onCalculoSelecionado(opt: SearchableSelectOption<CalculoDto> | null): void {
+    this.onCalculoChange(opt?.value ?? '', true);
   }
 
   onCalculoChange(id: string, atualizarMaoDeObra = true): void {

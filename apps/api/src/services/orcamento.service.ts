@@ -6,6 +6,11 @@ import {
 import { randomUUID } from 'crypto';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import {
+  BuscaSeletorQueryDto,
+  SeletorResultado,
+  normalizarBuscaSeletor,
+} from '../models/common/busca-seletor-query.dto';
+import {
   PaginacaoMeta,
   calcularPaginacao,
   normalizarPaginacao,
@@ -175,14 +180,17 @@ export class OrcamentoService {
   /**
    * Consulta os orçamentos que já estão aprovados pelo cliente e aptos a agendamento (CU07).
    */
-  async listarAprovadosParaAgendamento(): Promise<OrcamentoResponseDto[]> {
-    const todos = await this.orcamentoRepository.findAll();
-    const aprovadosSemAgendamento = todos.filter(
-      (o) => o.situacao === SituacaoOrcamento.APROVADO && !o.possuiAgendamento,
-    );
-    return aprovadosSemAgendamento.map((o) =>
-      OrcamentoResponseDto.fromModel(o),
-    );
+  async listarAprovadosParaAgendamento(
+    filtros?: BuscaSeletorQueryDto,
+  ): Promise<SeletorResultado<OrcamentoResponseDto>> {
+    const { limit } = normalizarBuscaSeletor(filtros);
+    const { itens, total } =
+      await this.orcamentoRepository.buscarAprovadosParaAgendamento(filtros);
+    return {
+      itens: itens.map((o) => OrcamentoResponseDto.fromModel(o)),
+      total,
+      limit,
+    };
   }
 
   async atualizar(

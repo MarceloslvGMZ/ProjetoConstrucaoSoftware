@@ -14,7 +14,13 @@ import {
   CalculoMateriaisService,
   VALOR_INSTALACAO_POR_M2,
 } from '../../../src/services/calculo-materiais.service';
-import { ComodoIdentificado } from '../../../src/models/calculo-materiais/calculo-materiais.model';
+import {
+  CalculoMateriais,
+  ComodoIdentificado,
+  ItemMaterialCalculado,
+  OrigemCalculoMateriais,
+} from '../../../src/models/calculo-materiais/calculo-materiais.model';
+import { PapelCalculoMaterial } from '../../../src/models/produto/produto.model';
 import { IaMedidasService } from '../../../src/services/ia-medidas.service';
 import {
   FakeCalculoMateriaisRepository,
@@ -25,6 +31,7 @@ import {
 
 describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
   let service: CalculoMateriaisService;
+  let calculoRepository: CalculoMateriaisRepository;
   let iaMedidas: { interpretar: jest.Mock };
 
   const usuarioMock: UsuarioAutenticado = {
@@ -54,6 +61,9 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
     }).compile();
 
     service = module.get<CalculoMateriaisService>(CalculoMateriaisService);
+    calculoRepository = module.get<CalculoMateriaisRepository>(
+      CalculoMateriaisRepository,
+    );
     await service.onModuleInit();
   });
 
@@ -441,6 +451,165 @@ describe('CalculoMateriaisService (CU05 – Cálculo de Materiais)', () => {
       });
       const errosRecalcular = await validate(recalcularDto);
       expect(errosRecalcular.some((e) => e.property === 'nome')).toBe(true);
+    });
+  });
+
+  describe('listar (seletor)', () => {
+    const criarCalculoSeed = (params: {
+      id: string;
+      nome?: string | null;
+      tipoAcabamento?: string;
+      tipoServico?: string;
+      descricaoAmbientes?: string;
+      dataCalculo: Date;
+    }) =>
+      new CalculoMateriais({
+        id: params.id,
+        nome: params.nome ?? null,
+        origem: OrigemCalculoMateriais.MANUAL,
+        tipoAcabamento: params.tipoAcabamento ?? 'PVC Branco',
+        margemPerdaPercentual: 10,
+        comodos: [
+          new ComodoIdentificado({
+            nome: 'Ambiente',
+            larguraM: 4,
+            comprimentoM: 5,
+          }),
+        ],
+        areaTotalM2: 20,
+        perimetroTotalM: 18,
+        textoLivreOriginal: null,
+        itens: [
+          new ItemMaterialCalculado({
+            produtoId: 'prod-1',
+            produtoCodigo: 'PVC-200-BR-6M',
+            descricao: 'Régua PVC',
+            papelCalculo: PapelCalculoMaterial.REGUA,
+            quantidade: 19,
+            unidade: 'barra',
+            valorUnitarioEstimado: 35,
+          }),
+        ],
+        valorMateriais: 665,
+        valorInstalacaoEstimada: 560,
+        valorEstimadoTotal: 1225,
+        tipoServico:
+          params.tipoServico ??
+          `Forro de ${params.tipoAcabamento ?? 'PVC Branco'}`,
+        descricaoAmbientes: params.descricaoAmbientes ?? 'Sala (4x5m)',
+        criadoPorId: usuarioMock.id,
+        criadoPorNome: usuarioMock.nome,
+        dataCalculo: params.dataCalculo,
+      });
+
+    it('retorna até 20 itens ordenados por dataCalculo DESC e id DESC com total real', async () => {
+      const base = new Date('2026-10-01T10:00:00.000Z').getTime();
+      for (let i = 1; i <= 25; i += 1) {
+        await calculoRepository.create(
+          criarCalculoSeed({
+            id: `calc-${String(i).padStart(2, '0')}`,
+            nome: `Obra ${i}`,
+            dataCalculo: new Date(base + i * 60_000),
+          }),
+        );
+      }
+
+      const resultado = await service.listar();
+
+      expect(resultado.itens).toHaveLength(20);
+      expect(resultado.total).toBe(25);
+      expect(resultado.limit).toBe(20);
+      expect(resultado.itens[0].id).toBe('calc-25');
+      expect(resultado.itens[19].id).toBe('calc-06');
+    });
+
+    it('usa id DESC como desempate quando dataCalculo é igual', async () => {
+      const mesmaData = new Date('2026-10-10T12:00:00.000Z');
+      await calculoRepository.create(
+        criarCalculoSeed({ id: 'calc-a', nome: 'A', dataCalculo: mesmaData }),
+      );
+      await calculoRepository.create(
+        criarCalculoSeed({ id: 'calc-c', nome: 'C', dataCalculo: mesmaData }),
+      );
+      await calculoRepository.create(
+        criarCalculoSeed({ id: 'calc-b', nome: 'B', dataCalculo: mesmaData }),
+      );
+
+      const resultado = await service.listar();
+      expect(resultado.itens.map((c) => c.id)).toEqual([
+        'calc-c',
+        'calc-b',
+        'calc-a',
+      ]);
+    });
+
+    it('filtra case-insensitive por nome, tipoAcabamento, descricaoAmbientes ou tipoServico e aplica limit com total real', async () => {
+      const base = new Date('2026-10-01T10:00:00.000Z').getTime();
+      await calculoRepository.create(
+        criarCalculoSeed({
+          id: 'match-nome',
+          nome: 'Reforma COZINHA Sul',
+          dataCalculo: new Date(base + 1_000),
+        }),
+      );
+      await calculoRepository.create(
+        criarCalculoSeed({
+          id: 'match-acabamento',
+          nome: 'Obra 2',
+          tipoAcabamento: 'PVC Cozinha Especial',
+          dataCalculo: new Date(base + 2_000),
+        }),
+      );
+      await calculoRepository.create(
+        criarCalculoSeed({
+          id: 'match-ambientes',
+          nome: 'Obra 3',
+          descricaoAmbientes: 'Cozinha Gourmet (3x4m)',
+          dataCalculo: new Date(base + 3_000),
+        }),
+      );
+      await calculoRepository.create(
+        criarCalculoSeed({
+          id: 'match-servico',
+          nome: 'Obra 4',
+          tipoServico: 'Forro para cozinha industrial',
+          dataCalculo: new Date(base + 4_000),
+        }),
+      );
+      await calculoRepository.create(
+        criarCalculoSeed({
+          id: 'match-extra-1',
+          nome: 'Cozinha Extra 1',
+          dataCalculo: new Date(base + 5_000),
+        }),
+      );
+      await calculoRepository.create(
+        criarCalculoSeed({
+          id: 'match-extra-2',
+          nome: 'Cozinha Extra 2',
+          dataCalculo: new Date(base + 6_000),
+        }),
+      );
+      await calculoRepository.create(
+        criarCalculoSeed({
+          id: 'sem-match',
+          nome: 'Escritório Central',
+          dataCalculo: new Date(base + 7_000),
+        }),
+      );
+
+      const resultado = await service.listar({ busca: '  cozinha ', limit: 5 });
+
+      expect(resultado.total).toBe(6);
+      expect(resultado.limit).toBe(5);
+      expect(resultado.itens).toHaveLength(5);
+      expect(resultado.itens.map((c) => c.id)).toEqual([
+        'match-extra-2',
+        'match-extra-1',
+        'match-servico',
+        'match-ambientes',
+        'match-acabamento',
+      ]);
     });
   });
 });

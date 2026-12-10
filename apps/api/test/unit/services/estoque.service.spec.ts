@@ -678,8 +678,10 @@ describe('EstoqueService (CU04 – Manter Estoque)', () => {
       expect(estoque.totalEstoqueBaixo).toBe(0);
 
       const opcoes = await estoqueService.listarOpcoesProdutos();
-      expect(opcoes).toHaveLength(2);
-      const opcaoInativo = opcoes.find((o) => o.produtoId === inativo.id);
+      expect(opcoes.itens).toHaveLength(2);
+      expect(opcoes.total).toBe(2);
+      expect(opcoes.limit).toBe(20);
+      const opcaoInativo = opcoes.itens.find((o) => o.produtoId === inativo.id);
       expect(opcaoInativo).toEqual({
         produtoId: inativo.id,
         codigo: 'IN-01',
@@ -1231,6 +1233,117 @@ describe('EstoqueService (CU04 – Manter Estoque)', () => {
         lote: 'L'.repeat(61),
       });
       expect(validateSync(ajusteInvalido).length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('listarOpcoesProdutos (seletor)', () => {
+    it('deve manter ativos e inativos, filtrar por nome ou codigo, ordenar por nome ASC e id ASC, aplicar limit e retornar total real com quantidadeAtual', async () => {
+      const pZ = await produtoService.criar(
+        {
+          codigo: 'ZIN-99',
+          nome: 'Zinco Perfilado',
+          categoria: 'Perfis e Acabamentos',
+          unidadeMedida: 'barra',
+          valorUnitario: 40,
+        },
+        usuarioMock,
+      );
+      const pA = await produtoService.criar(
+        {
+          codigo: 'PVC-A01',
+          nome: 'Acoplador PVC Branco',
+          categoria: 'Perfis e Acabamentos',
+          unidadeMedida: 'unidade',
+          valorUnitario: 12,
+        },
+        usuarioMock,
+      );
+      const pB = await produtoService.criar(
+        {
+          codigo: 'PVC-B02',
+          nome: 'Borda PVC Inativa',
+          categoria: 'Perfis e Acabamentos',
+          unidadeMedida: 'barra',
+          valorUnitario: 18,
+        },
+        usuarioMock,
+      );
+      await produtoService.atualizar(
+        pB.id,
+        { situacao: SituacaoProduto.INATIVO },
+        usuarioMock,
+      );
+      const pC = await produtoService.criar(
+        {
+          codigo: 'DRY-C03',
+          nome: 'Chapa Drywall PVC Extra',
+          categoria: 'Drywall',
+          unidadeMedida: 'chapa',
+          valorUnitario: 55,
+        },
+        usuarioMock,
+      );
+
+      await estoqueService.registrarEntrada(
+        {
+          produtoId: pA.id,
+          quantidade: 18,
+          motivo: MotivoEntradaEstoque.COMPRA,
+        },
+        usuarioMock,
+      );
+      await estoqueService.registrarEntrada(
+        {
+          produtoId: pC.id,
+          quantidade: 7,
+          motivo: MotivoEntradaEstoque.COMPRA,
+        },
+        usuarioMock,
+      );
+
+      // Busca por nome/codigo que atinge 3 produtos (2 ativos + 1 inativo), limit 2
+      const filtrado = await estoqueService.listarOpcoesProdutos({
+        busca: 'pvc',
+        limit: 2,
+      });
+      expect(filtrado.total).toBe(3);
+      expect(filtrado.limit).toBe(2);
+      expect(filtrado.itens).toHaveLength(2);
+      expect(filtrado.itens.map((o) => o.produtoId)).toEqual([pA.id, pB.id]);
+      expect(filtrado.itens[0].quantidadeAtual).toBe(18);
+      expect(filtrado.itens[1].situacao).toBe(SituacaoProduto.INATIVO);
+      expect(filtrado.itens[1].quantidadeAtual).toBe(0);
+
+      // Busca específica por código
+      const porCodigo = await estoqueService.listarOpcoesProdutos({
+        busca: 'ZIN-99',
+      });
+      expect(porCodigo.total).toBe(1);
+      expect(porCodigo.limit).toBe(20);
+      expect(porCodigo.itens.map((o) => o.produtoId)).toEqual([pZ.id]);
+    });
+
+    it('deve aplicar limite padrão de 20 quando houver mais de 20 produtos', async () => {
+      for (let i = 23; i >= 1; i--) {
+        const s = String(i).padStart(2, '0');
+        await produtoService.criar(
+          {
+            codigo: `OP-${s}`,
+            nome: `Opcao ${s}`,
+            categoria: 'Forro de PVC',
+            unidadeMedida: 'barra',
+            valorUnitario: 25,
+          },
+          usuarioMock,
+        );
+      }
+
+      const resultado = await estoqueService.listarOpcoesProdutos();
+      expect(resultado.total).toBe(23);
+      expect(resultado.limit).toBe(20);
+      expect(resultado.itens).toHaveLength(20);
+      expect(resultado.itens[0].codigo).toBe('OP-01');
+      expect(resultado.itens[19].codigo).toBe('OP-20');
     });
   });
 });

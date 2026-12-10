@@ -6,6 +6,11 @@ import {
   PaginacaoMetaDto,
   aplicarParamsPaginacao,
 } from '../../shared/ui/pagination/paginacao-api';
+import {
+  SeletorQuery,
+  SeletorRespostaDto,
+  aplicarParamsSeletor,
+} from '../../shared/ui/searchable-select/seletor-api';
 
 export type SituacaoProduto = 'Ativo' | 'Inativo';
 
@@ -80,8 +85,14 @@ export class ProdutosApi {
     return this.http.get<ProdutosListaDto>(apiUrl('/produtos'), { params });
   }
 
-  listarAtivos(): Observable<ProdutoDto[]> {
-    return this.http.get<ProdutoDto[]>(apiUrl('/produtos/ativos'));
+  listarAtivos(
+    opts: SeletorQuery = {},
+  ): Observable<SeletorRespostaDto<ProdutoDto>> {
+    const params = aplicarParamsSeletor(new HttpParams(), opts);
+    return this.http.get<SeletorRespostaDto<ProdutoDto>>(
+      apiUrl('/produtos/ativos'),
+      { params },
+    );
   }
 
   buscarPorId(id: string): Observable<ProdutoDto> {

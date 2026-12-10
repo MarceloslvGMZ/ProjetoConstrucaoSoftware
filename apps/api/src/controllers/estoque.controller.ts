@@ -18,10 +18,10 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import { BuscaSeletorQueryDto } from '../models/common/busca-seletor-query.dto';
 import { EstoqueFiltroDto } from '../models/estoque/estoque-filtro.dto';
 import {
   MovimentacaoEstoqueResponseDto,
-  OpcaoProdutoEstoqueDto,
   SaldoEstoqueResponseDto,
 } from '../models/estoque/estoque-response.dto';
 import { HistoricoMovimentacaoFiltroDto } from '../models/estoque/historico-movimentacao-filtro.dto';
@@ -58,11 +58,14 @@ export class EstoqueController {
   @ApiOperation({
     summary: 'Listar opções de produtos para seletores de estoque',
     description:
-      'Retorna todos os produtos cadastrados (ativos e inativos) com saldo consolidado para popular os seletores dos modais de saída, ajuste e histórico.',
+      'Retorna produtos cadastrados (ativos e inativos) com saldo consolidado para seletor com busca textual e limite configurável.',
   })
-  @ApiOkResponse({ type: [OpcaoProdutoEstoqueDto] })
-  listarOpcoesProdutos() {
-    return this.estoqueService.listarOpcoesProdutos();
+  @ApiOkResponse({
+    description:
+      'Listagem de opções de produtos de estoque para seletor com itens, total e limit',
+  })
+  listarOpcoesProdutos(@Query() filtros: BuscaSeletorQueryDto) {
+    return this.estoqueService.listarOpcoesProdutos(filtros);
   }
 
   @Get('movimentacoes')

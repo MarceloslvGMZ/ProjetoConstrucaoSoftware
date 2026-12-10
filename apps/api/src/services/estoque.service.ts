@@ -6,6 +6,10 @@ import {
 import { randomUUID } from 'crypto';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import {
+  BuscaSeletorQueryDto,
+  SeletorResultado,
+} from '../models/common/busca-seletor-query.dto';
+import {
   PaginacaoMeta,
   calcularPaginacao,
   normalizarPaginacao,
@@ -96,10 +100,13 @@ export class EstoqueService {
   }
 
   /**
-   * Lista todos os produtos (ativos e inativos) com saldo consolidado para popular seletores dos modais.
+   * Lista produtos (ativos e inativos) com saldo consolidado para popular seletores dos modais,
+   * com busca textual e limite configurável.
    */
-  async listarOpcoesProdutos(): Promise<OpcaoProdutoEstoqueDto[]> {
-    return this.estoqueRepository.listarOpcoesProdutos();
+  async listarOpcoesProdutos(
+    filtros?: BuscaSeletorQueryDto,
+  ): Promise<SeletorResultado<OpcaoProdutoEstoqueDto>> {
+    return this.estoqueRepository.listarOpcoesProdutos(filtros);
   }
 
   /**

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { CalculoMateriaisEntity } from '../entities/calculo-materiais.entity';
 import { ComodoCalculoEntity } from '../entities/comodo-calculo.entity';
 import { ItemCalculoEntity } from '../entities/item-calculo.entity';
@@ -11,6 +11,10 @@ import {
   itemCalculoToEntity,
 } from '../mappers/domain.mappers';
 import { CalculoMateriais } from '../models/calculo-materiais/calculo-materiais.model';
+import {
+  BuscaSeletorQueryDto,
+  normalizarBuscaSeletor,
+} from '../models/common/busca-seletor-query.dto';
 
 @Injectable()
 export class CalculoMateriaisRepository {
@@ -23,14 +27,40 @@ export class CalculoMateriaisRepository {
     private readonly itemRepo: Repository<ItemCalculoEntity>,
   ) {}
 
-  private async hydrate(
-    entity: CalculoMateriaisEntity,
-  ): Promise<CalculoMateriais> {
+  private async hydrateMany(
+    rows: CalculoMateriaisEntity[],
+  ): Promise<CalculoMateriais[]> {
+    if (rows.length === 0) {
+      return [];
+    }
+
+    const ids = rows.map((r) => r.id);
     const [comodos, itens] = await Promise.all([
-      this.comodoRepo.find({ where: { calculoId: entity.id } }),
-      this.itemRepo.find({ where: { calculoId: entity.id } }),
+      this.comodoRepo.find({ where: { calculoId: In(ids) } }),
+      this.itemRepo.find({ where: { calculoId: In(ids) } }),
     ]);
-    return calculoToModel(entity, comodos, itens);
+
+    const comodosPorCalculo = new Map<string, ComodoCalculoEntity[]>();
+    for (const comodo of comodos) {
+      const lista = comodosPorCalculo.get(comodo.calculoId) ?? [];
+      lista.push(comodo);
+      comodosPorCalculo.set(comodo.calculoId, lista);
+    }
+
+    const itensPorCalculo = new Map<string, ItemCalculoEntity[]>();
+    for (const item of itens) {
+      const lista = itensPorCalculo.get(item.calculoId) ?? [];
+      lista.push(item);
+      itensPorCalculo.set(item.calculoId, lista);
+    }
+
+    return rows.map((row) =>
+      calculoToModel(
+        row,
+        comodosPorCalculo.get(row.id) ?? [],
+        itensPorCalculo.get(row.id) ?? [],
+      ),
+    );
   }
 
   private async persistChildren(calculo: CalculoMateriais): Promise<void> {
@@ -51,7 +81,8 @@ export class CalculoMateriaisRepository {
   async create(calculo: CalculoMateriais): Promise<CalculoMateriais> {
     const saved = await this.repo.save(calculoToEntity(calculo));
     await this.persistChildren(calculo);
-    return this.hydrate(saved);
+    const [hydrated] = await this.hydrateMany([saved]);
+    return hydrated;
   }
 
   async update(calculo: CalculoMateriais): Promise<CalculoMateriais> {
@@ -61,16 +92,41 @@ export class CalculoMateriaisRepository {
     }
     const saved = await this.repo.save(calculoToEntity(calculo));
     await this.persistChildren(calculo);
-    return this.hydrate(saved);
+    const [hydrated] = await this.hydrateMany([saved]);
+    return hydrated;
   }
 
   async findById(id: string): Promise<CalculoMateriais | undefined> {
     const row = await this.repo.findOne({ where: { id } });
-    return row ? this.hydrate(row) : undefined;
+    if (!row) {
+      return undefined;
+    }
+    const [hydrated] = await this.hydrateMany([row]);
+    return hydrated;
   }
 
   async findAll(): Promise<CalculoMateriais[]> {
     const rows = await this.repo.find({ order: { dataCalculo: 'DESC' } });
-    return Promise.all(rows.map((r) => this.hydrate(r)));
+    return this.hydrateMany(rows);
+  }
+
+  async buscarParaSeletor(
+    filtros?: BuscaSeletorQueryDto,
+  ): Promise<{ itens: CalculoMateriais[]; total: number }> {
+    const { busca, limit } = normalizarBuscaSeletor(filtros);
+    const qb = this.repo.createQueryBuilder('c');
+
+    if (busca) {
+      qb.andWhere(
+        '(c.nome ILIKE :busca OR c.tipo_acabamento ILIKE :busca OR c.descricao_ambientes ILIKE :busca OR c.tipo_servico ILIKE :busca)',
+        { busca: `%${busca}%` },
+      );
+    }
+
+    qb.orderBy('c.dataCalculo', 'DESC').addOrderBy('c.id', 'DESC').take(limit);
+
+    const [rows, total] = await qb.getManyAndCount();
+    const itens = await this.hydrateMany(rows);
+    return { itens, total };
   }
 }

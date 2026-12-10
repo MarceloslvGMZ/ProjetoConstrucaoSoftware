@@ -1,7 +1,12 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { apiUrl } from '../../core/api-base-url';
+import {
+  SeletorQuery,
+  SeletorRespostaDto,
+  aplicarParamsSeletor,
+} from '../../shared/ui/searchable-select/seletor-api';
 
 export interface OpcoesCalculadoraDto {
   tiposAcabamento: string[];
@@ -57,8 +62,12 @@ export class CalculosApi {
     return this.http.get<OpcoesCalculadoraDto>(apiUrl('/calculos-materiais/opcoes'));
   }
 
-  listar(): Observable<CalculoDto[]> {
-    return this.http.get<CalculoDto[]>(apiUrl('/calculos-materiais'));
+  listar(opts: SeletorQuery = {}): Observable<SeletorRespostaDto<CalculoDto>> {
+    const params = aplicarParamsSeletor(new HttpParams(), opts);
+    return this.http.get<SeletorRespostaDto<CalculoDto>>(
+      apiUrl('/calculos-materiais'),
+      { params },
+    );
   }
 
   buscar(id: string): Observable<CalculoDto> {

@@ -12,7 +12,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { Subscription } from 'rxjs';
+import { Observable, Subscription, map } from 'rxjs';
 import { mensagemErroApi } from '../../core/auth/api-error';
 import { formatDate, statusTone } from '../../core/format';
 import { PageHeader } from '../../layout/page-header/page-header';
@@ -27,6 +27,12 @@ import {
   resolverPaginaAposListagem,
 } from '../../shared/ui/pagination/paginacao-api';
 import { Pagination } from '../../shared/ui/pagination/pagination';
+import {
+  SearchableSelect,
+  SearchableSelectOption,
+  SearchableSelectResult,
+} from '../../shared/ui/searchable-select/searchable-select';
+import { SELETOR_LIMITE_PADRAO } from '../../shared/ui/searchable-select/seletor-api';
 import { StatusBadge } from '../../shared/ui/status-badge/status-badge';
 import { ProdutoDto, ProdutosApi } from '../produtos/produtos.api';
 import {
@@ -56,6 +62,7 @@ export const LOTE_NAO_SELECIONADO = '__SELECIONE__';
     Dialog,
     FormField,
     Pagination,
+    SearchableSelect,
   ],
   templateUrl: './estoque.page.html',
   styleUrl: './estoque.page.css',
@@ -82,8 +89,7 @@ export class EstoquePage implements OnInit, OnDestroy {
   readonly totalBaixo = signal(0);
   readonly nome = signal('');
   readonly soBaixo = signal(false);
-  readonly ativos = signal<ProdutoDto[]>([]);
-  readonly opcoesProdutos = signal<OpcaoProdutoEstoqueDto[]>([]);
+  readonly produtoSelecionadoOpcao = signal<SearchableSelectOption | null>(null);
   readonly lotesProdutoSelecionado = signal<LoteEstoqueDto[]>([]);
   readonly unidadeProdutoSelecionado = signal('');
 
@@ -220,10 +226,6 @@ export class EstoquePage implements OnInit, OnDestroy {
     );
 
     this.carregar();
-    this.carregarOpcoesProdutos();
-    this.produtosApi.listarAtivos().subscribe({
-      next: (lista) => this.ativos.set(lista),
-    });
   }
 
   ngOnDestroy(): void {
@@ -267,12 +269,37 @@ export class EstoquePage implements OnInit, OnDestroy {
       });
   }
 
-  carregarOpcoesProdutos(): void {
-    this.api.listarOpcoesProdutos().subscribe({
-      next: (lista) => this.opcoesProdutos.set(lista),
-      error: (err) => this.erro.set(mensagemErroApi(err)),
-    });
-  }
+  readonly carregarProdutosAtivos = (
+    termo: string,
+  ): Observable<SearchableSelectResult<ProdutoDto>> =>
+    this.produtosApi
+      .listarAtivos({ busca: termo, limit: SELETOR_LIMITE_PADRAO })
+      .pipe(
+        map((res) => ({
+          items: res.itens.map((p) => ({
+            value: p.id,
+            label: `${p.nome} (${p.codigo})`,
+            data: p,
+          })),
+          total: res.total,
+        })),
+      );
+
+  readonly carregarOpcoesProdutosSeletor = (
+    termo: string,
+  ): Observable<SearchableSelectResult<OpcaoProdutoEstoqueDto>> =>
+    this.api
+      .listarOpcoesProdutos({ busca: termo, limit: SELETOR_LIMITE_PADRAO })
+      .pipe(
+        map((res) => ({
+          items: res.itens.map((p) => ({
+            value: p.produtoId,
+            label: `${p.nome} (${p.codigo})${p.situacao === 'Inativo' ? ' · Inativo' : ''}`,
+            data: p,
+          })),
+          total: res.total,
+        })),
+      );
 
   buscar(): void {
     this.pagina.set(1);
@@ -321,6 +348,7 @@ export class EstoquePage implements OnInit, OnDestroy {
   fecharDialog(): void {
     this.dialog.set(null);
     this.movimentacaoOrigemId.set(null);
+    this.produtoSelecionadoOpcao.set(null);
   }
 
   abrir(tipo: MovTipo, item?: SaldoEstoqueDto): void {
@@ -329,6 +357,14 @@ export class EstoquePage implements OnInit, OnDestroy {
     this.movimentacaoOrigemId.set(null);
     this.lotesProdutoSelecionado.set([]);
     this.unidadeProdutoSelecionado.set('');
+    this.produtoSelecionadoOpcao.set(
+      item
+        ? {
+            value: item.produtoId,
+            label: `${item.nome} (${item.codigo})${item.situacao === 'Inativo' ? ' · Inativo' : ''}`,
+          }
+        : null,
+    );
     this.dialog.set(tipo);
     const id = item?.produtoId ?? '';
     const hoje = new Date().toISOString().slice(0, 10);
@@ -381,12 +417,6 @@ export class EstoquePage implements OnInit, OnDestroy {
       this.ignorarMudancaForm = false;
     }
 
-    if (
-      (tipo === 'saida' || tipo === 'ajuste' || tipo === 'historico') &&
-      this.opcoesProdutos().length === 0
-    ) {
-      this.carregarOpcoesProdutos();
-    }
     if (tipo === 'entrada' || tipo === 'saida' || tipo === 'ajuste') {
       this.carregarLotesProduto(id, tipo);
     }
@@ -401,6 +431,7 @@ export class EstoquePage implements OnInit, OnDestroy {
   }
 
   limparHistorico(): void {
+    this.produtoSelecionadoOpcao.set(null);
     this.histFiltro.reset({
       produtoId: '',
       tipo: '',
@@ -553,6 +584,10 @@ export class EstoquePage implements OnInit, OnDestroy {
     this.movimentacaoOrigemId.set(mov.id);
     this.lotesProdutoSelecionado.set([]);
     this.unidadeProdutoSelecionado.set(mov.unidadeMedida ?? '');
+    this.produtoSelecionadoOpcao.set({
+      value: mov.produtoId,
+      label: `${mov.produtoNome} (${mov.produtoCodigo})`,
+    });
     this.dialog.set('ajuste');
 
     const loteInicial = mov.lote ?? '';
@@ -680,7 +715,6 @@ export class EstoquePage implements OnInit, OnDestroy {
     this.salvando.set(false);
     this.fecharDialog();
     this.carregar();
-    this.carregarOpcoesProdutos();
   }
 
   private fail(err: unknown): void {

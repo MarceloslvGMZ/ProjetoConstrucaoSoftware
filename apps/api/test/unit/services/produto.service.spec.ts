@@ -412,7 +412,11 @@ describe('ProdutoService (CU03 – Manter Produto)', () => {
 
       // RN04: Não deve aparecer em listarAtivos()
       const ativosAposInativar = await produtoService.listarAtivos();
-      expect(ativosAposInativar.some((p) => p.id === criado.id)).toBe(false);
+      expect(ativosAposInativar.itens.some((p) => p.id === criado.id)).toBe(
+        false,
+      );
+      expect(ativosAposInativar.total).toBe(0);
+      expect(ativosAposInativar.limit).toBe(20);
 
       // R5: Deve permanecer disponível para consulta de detalhes
       const consultaDetalhe = await produtoService.buscarPorId(criado.id);
@@ -430,7 +434,11 @@ describe('ProdutoService (CU03 – Manter Produto)', () => {
       );
 
       const ativosAposReativar = await produtoService.listarAtivos();
-      expect(ativosAposReativar.some((p) => p.id === criado.id)).toBe(true);
+      expect(ativosAposReativar.itens.some((p) => p.id === criado.id)).toBe(
+        true,
+      );
+      expect(ativosAposReativar.total).toBe(1);
+      expect(ativosAposReativar.limit).toBe(20);
     });
 
     it('deve atualizar limiteMinimoEstoque de 30 para 12, preservar quando omitido e permitir zerar para 0', async () => {
@@ -608,6 +616,90 @@ describe('ProdutoService (CU03 – Manter Produto)', () => {
       await expect(
         produtoService.excluir(criado.id, usuarioMock),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('listarAtivos (seletor)', () => {
+    it('deve limitar em 20 por padrão, ordenar por nome ASC e id ASC, excluir inativos e buscar por código ou nome preservando saldoEstoque e historico', async () => {
+      const inativo = await produtoService.criar(
+        {
+          codigo: 'COD-00',
+          nome: 'Produto 00 Inativo',
+          categoria: 'Forro de PVC',
+          unidadeMedida: 'barra',
+          valorUnitario: 20,
+        },
+        usuarioMock,
+      );
+      await produtoService.atualizar(
+        inativo.id,
+        { situacao: SituacaoProduto.INATIVO },
+        usuarioMock,
+      );
+
+      // Cria 25 produtos ativos em ordem inversa para validar ordenação por nome ASC
+      const criadosIdsByCodigo = new Map<string, string>();
+      for (let i = 25; i >= 1; i--) {
+        const sufixo = String(i).padStart(2, '0');
+        const criado = await produtoService.criar(
+          {
+            codigo: `COD-${sufixo}`,
+            nome: `Produto ${sufixo}`,
+            categoria: 'Forro de PVC',
+            unidadeMedida: 'barra',
+            valorUnitario: 30 + i,
+          },
+          usuarioMock,
+        );
+        criadosIdsByCodigo.set(criado.codigo, criado.id);
+      }
+
+      const idCod23 = criadosIdsByCodigo.get('COD-23')!;
+      await estoqueService.registrarEntrada(
+        {
+          produtoId: idCod23,
+          quantidade: 14,
+          motivo: MotivoEntradaEstoque.COMPRA,
+        },
+        usuarioMock,
+      );
+
+      const padrao = await produtoService.listarAtivos();
+      expect(padrao.itens).toHaveLength(20);
+      expect(padrao.total).toBe(25);
+      expect(padrao.limit).toBe(20);
+      expect(padrao.itens.some((p) => p.id === inativo.id)).toBe(false);
+      expect(padrao.itens.map((p) => p.codigo)).toEqual(
+        Array.from(
+          { length: 20 },
+          (_, idx) => `COD-${String(idx + 1).padStart(2, '0')}`,
+        ),
+      );
+
+      const porCodigo = await produtoService.listarAtivos({
+        busca: 'COD-23',
+        limit: 5,
+      });
+      expect(porCodigo.total).toBe(1);
+      expect(porCodigo.limit).toBe(5);
+      expect(porCodigo.itens).toHaveLength(1);
+      expect(porCodigo.itens[0].id).toBe(idCod23);
+      expect(porCodigo.itens[0].saldoEstoque).toBe(14);
+      expect(porCodigo.itens[0].historico.length).toBeGreaterThanOrEqual(1);
+      expect(porCodigo.itens[0].historico[0].acao).toBe('INCLUSAO');
+
+      const porNome = await produtoService.listarAtivos({
+        busca: 'Produto 2',
+        limit: 3,
+      });
+      expect(porNome.total).toBe(6); // Produto 20..25
+      expect(porNome.limit).toBe(3);
+      expect(porNome.itens).toHaveLength(3);
+      expect(porNome.itens.map((p) => p.codigo)).toEqual([
+        'COD-20',
+        'COD-21',
+        'COD-22',
+      ]);
     });
   });
 });

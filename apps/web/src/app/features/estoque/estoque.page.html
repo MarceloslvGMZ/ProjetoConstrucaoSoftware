@@ -160,12 +160,14 @@
   @if (erroForm(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
   <form class="form" [formGroup]="formEntrada" (ngSubmit)="salvarEntrada()">
     <app-form-field label="Produto" forId="ent-prod">
-      <select id="ent-prod" formControlName="produtoId">
-        <option value="">Selecione</option>
-        @for (p of ativos(); track p.id) {
-          <option [value]="p.id">{{ p.nome }} ({{ p.codigo }})</option>
-        }
-      </select>
+      <app-searchable-select
+        inputId="ent-prod"
+        formControlName="produtoId"
+        placeholder="Selecione"
+        searchPlaceholder="Buscar por nome ou código…"
+        [loadOptions]="carregarProdutosAtivos"
+        [selectedOption]="produtoSelecionadoOpcao()"
+      />
     </app-form-field>
     <app-form-field label="Lote (opcional)" forId="ent-lote">
       <input
@@ -209,14 +211,14 @@
   @if (erroForm(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
   <form class="form" [formGroup]="formSaida" (ngSubmit)="salvarSaida()">
     <app-form-field label="Produto" forId="sai-prod">
-      <select id="sai-prod" formControlName="produtoId">
-        <option value="">Selecione</option>
-        @for (p of opcoesProdutos(); track p.produtoId) {
-          <option [value]="p.produtoId">
-            {{ p.nome }} ({{ p.codigo }}){{ p.situacao === 'Inativo' ? ' · Inativo' : '' }}
-          </option>
-        }
-      </select>
+      <app-searchable-select
+        inputId="sai-prod"
+        formControlName="produtoId"
+        placeholder="Selecione"
+        searchPlaceholder="Buscar por nome ou código…"
+        [loadOptions]="carregarOpcoesProdutosSeletor"
+        [selectedOption]="produtoSelecionadoOpcao()"
+      />
     </app-form-field>
     <app-form-field label="Lote" forId="sai-lote">
       <select id="sai-lote" formControlName="lote">
@@ -273,14 +275,14 @@
   @if (erroForm(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
   <form class="form" [formGroup]="formAjuste" (ngSubmit)="salvarAjuste()">
     <app-form-field label="Produto" forId="aj-prod">
-      <select id="aj-prod" formControlName="produtoId">
-        <option value="">Selecione</option>
-        @for (p of opcoesProdutos(); track p.produtoId) {
-          <option [value]="p.produtoId">
-            {{ p.nome }} ({{ p.codigo }}){{ p.situacao === 'Inativo' ? ' · Inativo' : '' }}
-          </option>
-        }
-      </select>
+      <app-searchable-select
+        inputId="aj-prod"
+        formControlName="produtoId"
+        placeholder="Selecione"
+        searchPlaceholder="Buscar por nome ou código…"
+        [loadOptions]="carregarOpcoesProdutosSeletor"
+        [selectedOption]="produtoSelecionadoOpcao()"
+      />
     </app-form-field>
     <app-form-field label="Tipo" forId="aj-tipo">
       <select id="aj-tipo" formControlName="tipoAjuste">
@@ -352,14 +354,16 @@
   @if (erroForm(); as e) { <app-alert tone="attention">{{ e }}</app-alert> }
   <form class="form hist-filters" [formGroup]="histFiltro" (ngSubmit)="filtrarHistorico()">
     <app-form-field label="Produto" forId="hi-prod">
-      <select id="hi-prod" formControlName="produtoId">
-        <option value="">Todos</option>
-        @for (p of opcoesProdutos(); track p.produtoId) {
-          <option [value]="p.produtoId">
-            {{ p.nome }} ({{ p.codigo }}){{ p.situacao === 'Inativo' ? ' · Inativo' : '' }}
-          </option>
-        }
-      </select>
+      <app-searchable-select
+        inputId="hi-prod"
+        formControlName="produtoId"
+        placeholder="Todos"
+        searchPlaceholder="Buscar por nome ou código…"
+        [allowClear]="true"
+        clearLabel="Todos"
+        [loadOptions]="carregarOpcoesProdutosSeletor"
+        [selectedOption]="produtoSelecionadoOpcao()"
+      />
     </app-form-field>
     <app-form-field label="Tipo" forId="hi-tipo">
       <select id="hi-tipo" formControlName="tipo">

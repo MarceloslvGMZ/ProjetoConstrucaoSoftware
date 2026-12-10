@@ -14,10 +14,12 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
+  Observable,
   Subject,
   Subscription,
   catchError,
   debounceTime,
+  map,
   of,
   switchMap,
 } from 'rxjs';
@@ -36,6 +38,12 @@ import {
   resolverPaginaAposListagem,
 } from '../../shared/ui/pagination/paginacao-api';
 import { Pagination } from '../../shared/ui/pagination/pagination';
+import {
+  SearchableSelect,
+  SearchableSelectOption,
+  SearchableSelectResult,
+} from '../../shared/ui/searchable-select/searchable-select';
+import { SELETOR_LIMITE_PADRAO } from '../../shared/ui/searchable-select/seletor-api';
 import { StatusBadge } from '../../shared/ui/status-badge/status-badge';
 import {
   cpfCnpjOpcionalValidator,
@@ -69,6 +77,7 @@ import {
     FormField,
     ConfirmDialog,
     Pagination,
+    SearchableSelect,
   ],
   templateUrl: './agenda.page.html',
   styleUrl: './agenda.page.css',
@@ -103,7 +112,6 @@ export class AgendaPage implements OnInit, OnDestroy {
   readonly total = signal(0);
   readonly pagina = signal(1);
   readonly tamanhoPagina = PAGINA_TAMANHO_PADRAO;
-  readonly aprovados = signal<OrcamentoDto[]>([]);
   readonly carregando = signal(false);
   readonly salvando = signal(false);
   readonly erro = signal<string | null>(null);
@@ -191,7 +199,6 @@ export class AgendaPage implements OnInit, OnDestroy {
     );
 
     this.carregar();
-    this.carregarAprovados();
     this.processarRetornoCalculadora();
   }
 
@@ -252,11 +259,22 @@ export class AgendaPage implements OnInit, OnDestroy {
     this.filtroTexto$.next();
   }
 
-  carregarAprovados(): void {
-    this.orcamentosApi.aprovados().subscribe({
-      next: (lista) => this.aprovados.set(lista),
-    });
-  }
+  readonly carregarOrcamentosAprovados = (
+    termo: string,
+  ): Observable<SearchableSelectResult<OrcamentoDto>> =>
+    this.orcamentosApi
+      .aprovados({ busca: termo, limit: SELETOR_LIMITE_PADRAO })
+      .pipe(
+        map((res) => ({
+          items: res.itens.map((o) => ({
+            value: o.id,
+            label: `#${o.numero} — ${o.cliente.nome} (${this.money(o.valorTotal)})`,
+            sublabel: o.tipoServico,
+            data: o,
+          })),
+          total: res.total,
+        })),
+      );
 
   limparFiltros(): void {
     this.diaSelecionado.set(null);
@@ -317,7 +335,6 @@ export class AgendaPage implements OnInit, OnDestroy {
     });
     this.form.controls.orcamentoId.enable();
     this.form.updateValueAndValidity();
-    this.carregarAprovados();
     this.dialogAberto.set(true);
   }
 
@@ -348,8 +365,10 @@ export class AgendaPage implements OnInit, OnDestroy {
     this.dialogAberto.set(true);
   }
 
-  onOrcamentoChange(id: string): void {
-    const o = this.aprovados().find((x) => x.id === id) ?? null;
+  onOrcamentoSelecionado(
+    opt: SearchableSelectOption<OrcamentoDto> | null,
+  ): void {
+    const o = opt?.data ?? null;
     this.orcamentoEscolhido.set(o);
     if (o) {
       this.form.patchValue({
@@ -526,7 +545,6 @@ export class AgendaPage implements OnInit, OnDestroy {
             this.pagina.set(1);
             this.alinharCalendarioPara(criado.dataInicio);
             this.carregar();
-            this.carregarAprovados();
             void this.router.navigate(['/agenda'], { replaceUrl: true });
           },
           error: (err) => {
@@ -556,7 +574,6 @@ export class AgendaPage implements OnInit, OnDestroy {
           this.dialogAberto.set(false);
           this.alinharCalendarioPara(atualizado.dataInicio);
           this.carregar();
-          this.carregarAprovados();
           void this.router.navigate(['/agenda'], { replaceUrl: true });
         },
         error: (err) => {
@@ -584,7 +601,6 @@ export class AgendaPage implements OnInit, OnDestroy {
       next: () => {
         this.excluirId.set(null);
         this.carregar();
-        this.carregarAprovados();
       },
       error: (err) => {
         this.excluirId.set(null);

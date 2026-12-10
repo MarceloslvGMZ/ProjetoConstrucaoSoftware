@@ -15,6 +15,11 @@ import {
   num,
   produtoToModel,
 } from '../mappers/domain.mappers';
+import {
+  BuscaSeletorQueryDto,
+  SeletorResultado,
+  normalizarBuscaSeletor,
+} from '../models/common/busca-seletor-query.dto';
 import { normalizarPaginacao } from '../models/common/paginacao-query.dto';
 import {
   OpcaoProdutoEstoqueDto,
@@ -351,23 +356,51 @@ export class EstoqueRepository {
     };
   }
 
-  async listarOpcoesProdutos(): Promise<OpcaoProdutoEstoqueDto[]> {
-    const [produtos, saldos] = await Promise.all([
-      this.produtoRepo
-        .createQueryBuilder('p')
-        .select(['p.id', 'p.codigo', 'p.nome', 'p.unidadeMedida', 'p.situacao'])
-        .orderBy('p.nome', 'ASC')
-        .addOrderBy('p.id', 'ASC')
-        .getMany(),
-      this.saldoRepo.find({ select: ['produtoId', 'quantidadeAtual'] }),
-    ]);
-
-    const saldoMap = new Map<string, number>();
-    for (const s of saldos) {
-      saldoMap.set(s.produtoId, num(s.quantidadeAtual));
+  async obterSaldosPorProdutoIds(
+    produtoIds: string[],
+  ): Promise<Map<string, number>> {
+    const resultado = new Map<string, number>();
+    if (produtoIds.length === 0) {
+      return resultado;
     }
 
-    return produtos.map((p) => {
+    const saldos = await this.saldoRepo.find({
+      where: { produtoId: In(produtoIds) },
+      select: ['produtoId', 'quantidadeAtual'],
+    });
+
+    for (const s of saldos) {
+      resultado.set(s.produtoId, num(s.quantidadeAtual));
+    }
+
+    return resultado;
+  }
+
+  async listarOpcoesProdutos(
+    filtros?: BuscaSeletorQueryDto,
+  ): Promise<SeletorResultado<OpcaoProdutoEstoqueDto>> {
+    const { busca, limit } = normalizarBuscaSeletor(filtros);
+    const qb = this.produtoRepo
+      .createQueryBuilder('p')
+      .select(['p.id', 'p.codigo', 'p.nome', 'p.unidadeMedida', 'p.situacao']);
+
+    if (busca) {
+      qb.where('(p.nome ILIKE :busca OR p.codigo ILIKE :busca)', {
+        busca: `%${busca}%`,
+      });
+    }
+
+    const [produtos, total] = await qb
+      .orderBy('p.nome', 'ASC')
+      .addOrderBy('p.id', 'ASC')
+      .take(limit)
+      .getManyAndCount();
+
+    const saldoMap = await this.obterSaldosPorProdutoIds(
+      produtos.map((p) => p.id),
+    );
+
+    const itens = produtos.map((p) => {
       const dto = new OpcaoProdutoEstoqueDto();
       dto.produtoId = p.id;
       dto.codigo = p.codigo;
@@ -377,6 +410,12 @@ export class EstoqueRepository {
       dto.quantidadeAtual = saldoMap.get(p.id) ?? 0;
       return dto;
     });
+
+    return {
+      itens,
+      total,
+      limit,
+    };
   }
 
   async atualizarSaldo(
