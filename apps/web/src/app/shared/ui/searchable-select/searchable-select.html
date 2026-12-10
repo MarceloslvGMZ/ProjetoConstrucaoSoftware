@@ -1,0 +1,145 @@
+<div
+  class="select"
+  [class.select--open]="aberto()"
+  [class.select--disabled]="desabilitado()"
+>
+  <button
+    #trigger
+    type="button"
+    class="select__trigger"
+    [id]="inputId() || null"
+    role="combobox"
+    aria-haspopup="listbox"
+    [attr.aria-expanded]="aberto()"
+    [attr.aria-controls]="listboxId"
+    [attr.aria-activedescendant]="activeDescendantId()"
+    [disabled]="desabilitado()"
+    (click)="alternarAbertura()"
+    (keydown)="aoTeclarTrigger($event)"
+    (blur)="aoSairTrigger()"
+  >
+    <span
+      class="select__value"
+      [class.select__value--placeholder]="!temRotuloResolvido()"
+    >
+      {{ rotuloExibido() }}
+    </span>
+    <svg
+      class="select__chevron"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  </button>
+
+  @if (aberto()) {
+    <div
+      #painel
+      class="select__panel"
+      [class.select__panel--above]="abrindoAcima()"
+      [style.top]="estiloPainel().top"
+      [style.bottom]="estiloPainel().bottom"
+      [style.left]="estiloPainel().left"
+      [style.width]="estiloPainel().width"
+      [style.max-height]="estiloPainel().maxHeight"
+      (keydown)="aoTeclarPainel($event)"
+    >
+      <div class="select__search-wrap">
+        <svg
+          class="select__search-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          #searchInput
+          type="text"
+          class="select__search"
+          [value]="termo()"
+          [placeholder]="searchPlaceholder()"
+          autocomplete="off"
+          aria-label="Filtrar opções"
+          [attr.aria-controls]="listboxId"
+          [attr.aria-activedescendant]="activeDescendantId()"
+          (input)="aoDigitar($event)"
+        />
+      </div>
+
+      @if (carregando()) {
+        <div class="select__status" role="status">Carregando…</div>
+      } @else if (erro(); as msgErro) {
+        <div class="select__error" role="alert">
+          <p class="select__error-text">{{ msgErro }}</p>
+          <button
+            type="button"
+            class="select__retry"
+            (click)="tentarNovamente()"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      } @else {
+        <div class="select__list" [id]="listboxId" role="listbox">
+          @if (allowClear()) {
+            <button
+              type="button"
+              tabindex="-1"
+              class="select__option select__option--clear"
+              role="option"
+              [attr.aria-selected]="!valorAtual()"
+              [class.select__option--selected]="!valorAtual()"
+              (click)="limparSelecao()"
+            >
+              {{ clearLabel() }}
+            </button>
+          }
+
+          @if (opcoes().length === 0) {
+            <div class="select__empty">
+              {{ termo().trim() ? noResultsText() : emptyText() }}
+            </div>
+          } @else {
+            @for (opt of opcoes(); track opt.value; let i = $index) {
+              <button
+                type="button"
+                tabindex="-1"
+                class="select__option"
+                [id]="idOpcao(i)"
+                role="option"
+                [attr.aria-selected]="opt.value === valorAtual()"
+                [class.select__option--active]="i === indiceAtivo()"
+                [class.select__option--selected]="opt.value === valorAtual()"
+                (mouseenter)="indiceAtivo.set(i)"
+                (click)="selecionar(opt)"
+              >
+                <span class="select__option-label">{{ opt.label }}</span>
+                @if (opt.sublabel) {
+                  <span class="select__option-sublabel">{{ opt.sublabel }}</span>
+                }
+              </button>
+            }
+          }
+        </div>
+
+        @if (total() > opcoes().length) {
+          <div class="select__footer">
+            Mostrando {{ opcoes().length }} de {{ total() }} — digite para filtrar
+          </div>
+        }
+      }
+    </div>
+  }
+</div>
