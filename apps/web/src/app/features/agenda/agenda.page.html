@@ -170,18 +170,14 @@
         help="Somente orçamentos aprovados estão disponíveis."
         [error]="erroCampo('orcamentoId')"
       >
-        <select
-          id="ag-orc"
+        <app-searchable-select
+          inputId="ag-orc"
           formControlName="orcamentoId"
-          (change)="onOrcamentoChange($any($event.target).value)"
-        >
-          <option value="">Selecione um orçamento aprovado</option>
-          @for (o of aprovados(); track o.id) {
-            <option [value]="o.id">
-              #{{ o.numero }} — {{ o.cliente.nome }} ({{ money(o.valorTotal) }})
-            </option>
-          }
-        </select>
+          placeholder="Selecione um orçamento aprovado"
+          searchPlaceholder="Buscar por número, cliente ou endereço…"
+          [loadOptions]="carregarOrcamentosAprovados"
+          (selectionChange)="onOrcamentoSelecionado($event)"
+        />
       </app-form-field>
 
       @if (orcamentoEscolhido(); as o) {
