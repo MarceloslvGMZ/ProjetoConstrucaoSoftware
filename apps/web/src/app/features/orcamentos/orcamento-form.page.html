@@ -18,18 +18,15 @@
             forId="calc"
             [error]="erroCampo('calculoMateriaisId')"
           >
-            <select
-              id="calc"
+            <app-searchable-select
+              inputId="calc"
               formControlName="calculoMateriaisId"
-              (change)="onCalculoChange($any($event.target).value, true)"
-            >
-              <option value="">Selecione</option>
-              @for (c of calculos(); track c.id) {
-                <option [value]="c.id">
-                  {{ rotuloCalculo(c) }}
-                </option>
-              }
-            </select>
+              placeholder="Selecione"
+              searchPlaceholder="Buscar cálculo por nome ou acabamento…"
+              [loadOptions]="carregarCalculos"
+              [selectedOption]="calculoSelecionadoOpcao()"
+              (selectionChange)="onCalculoSelecionado($event)"
+            />
           </app-form-field>
           <app-button
             type="button"
