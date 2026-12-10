@@ -727,7 +727,7 @@ describe('SearchableSelect', () => {
     fixture.detectChanges();
     expect(host.control.value).toBe('id-1');
 
-    // Tab para fora do painel (quando não há mais focáveis após input) fecha o painel
+    // Tab para fora do painel (quando não há mais focáveis após input/retry) move foco para #trigger antes do Tab nativo sem preventDefault
     host.loadOptions.set(() => throwError(() => new Error('Falha 2')));
     chamadas = 0;
     obterTrigger().click();
@@ -736,16 +736,122 @@ describe('SearchableSelect', () => {
       '.select__retry',
     ) as HTMLButtonElement;
     retryBtn2.focus();
-    retryBtn2.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: 'Tab',
-        shiftKey: false,
-        bubbles: true,
-      }),
-    );
+    const tabSaida = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: false,
+      bubbles: true,
+      cancelable: true,
+    });
+    retryBtn2.dispatchEvent(tabSaida);
     fixture.detectChanges();
+    expect(tabSaida.defaultPrevented).toBeFalse();
     expect(obterPainel()).toBeNull();
+    expect(document.activeElement).toBe(obterTrigger());
   });
+
+  it('deve devolver foco ao trigger em Shift+Tab (com preventDefault) e mover foco para trigger em Tab ao sair do painel', () => {
+    host.loadOptions.set(() => of({ items: criarOpcoes(2), total: 2 }));
+    fixture.detectChanges();
+
+    const trigger = obterTrigger();
+    trigger.click();
+    fixture.detectChanges();
+
+    const inputShift = obterInputBusca();
+    inputShift.focus();
+    const shiftTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    inputShift.dispatchEvent(shiftTab);
+    fixture.detectChanges();
+
+    expect(shiftTab.defaultPrevented).toBeTrue();
+    expect(obterPainel()).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    trigger.click();
+    fixture.detectChanges();
+
+    const inputTab = obterInputBusca();
+    inputTab.focus();
+    const tabFrente = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: false,
+      bubbles: true,
+      cancelable: true,
+    });
+    inputTab.dispatchEvent(tabFrente);
+    fixture.detectChanges();
+
+    expect(tabFrente.defaultPrevented).toBeFalse();
+    expect(obterPainel()).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('nao deve exibir flash de noResultsText durante debounce de 250ms apos busca vazia ou erro e deve limitar busca a 120 caracteres', fakeAsync(() => {
+    host.noResultsText.set('Nenhum resultado encontrado');
+    host.loadOptions.set((termo: string) => {
+      if (termo === 'vazio') {
+        return of({ items: [], total: 0 });
+      }
+      if (termo === 'erro') {
+        return throwError(() => new Error('Falha de rede'));
+      }
+      return of({ items: criarOpcoes(1), total: 1 });
+    });
+    fixture.detectChanges();
+
+    obterTrigger().click();
+    fixture.detectChanges();
+
+    const input = obterInputBusca();
+    expect(input.getAttribute('maxlength')).toBe('120');
+
+    // Cenário 1: após busca com 0 resultados, digitar novamente exibe Carregando… no debounce
+    input.value = 'vazio';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    tick(250);
+    fixture.detectChanges();
+    expect(obterPainel()?.textContent).toContain('Nenhum resultado encontrado');
+
+    input.value = 'novo';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    tick(249);
+    fixture.detectChanges();
+
+    expect(obterPainel()?.textContent).toContain('Carregando…');
+    expect(obterPainel()?.textContent).not.toContain('Nenhum resultado encontrado');
+
+    tick(1);
+    fixture.detectChanges();
+    expect(obterOpcoes().length).toBe(1);
+
+    // Cenário 2: após erro de rede, digitar novamente exibe Carregando… no debounce
+    input.value = 'erro';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    tick(250);
+    fixture.detectChanges();
+    expect(obterPainel()?.textContent).toContain('Não foi possível carregar');
+
+    input.value = 'recupera';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    tick(249);
+    fixture.detectChanges();
+
+    expect(obterPainel()?.textContent).toContain('Carregando…');
+    expect(obterPainel()?.textContent).not.toContain('Nenhum resultado encontrado');
+
+    tick(1);
+    fixture.detectChanges();
+    expect(obterOpcoes().length).toBe(1);
+  }));
 
   it('deve permitir destacar e acionar a opcao allowClear via teclado', () => {
     const itens = criarOpcoes(2);

@@ -22,7 +22,6 @@ import { BuscaSeletorQueryDto } from '../models/common/busca-seletor-query.dto';
 import { EstoqueFiltroDto } from '../models/estoque/estoque-filtro.dto';
 import {
   MovimentacaoEstoqueResponseDto,
-  OpcaoProdutoEstoqueDto,
   SaldoEstoqueResponseDto,
 } from '../models/estoque/estoque-response.dto';
 import { HistoricoMovimentacaoFiltroDto } from '../models/estoque/historico-movimentacao-filtro.dto';

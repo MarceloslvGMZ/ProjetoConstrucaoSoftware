@@ -68,6 +68,7 @@
           #searchInput
           type="text"
           class="select__search"
+          maxlength="120"
           [value]="termo()"
           [placeholder]="searchPlaceholder()"
           autocomplete="off"
@@ -78,7 +79,7 @@
         />
       </div>
 
-      @if (carregando()) {
+      @if (carregando() || (aguardandoDebounce() && opcoes().length === 0)) {
         <div class="select__status" role="status">Carregando…</div>
       } @else if (erro(); as msgErro) {
         <div class="select__error" role="alert">

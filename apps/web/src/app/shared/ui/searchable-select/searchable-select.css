@@ -112,8 +112,7 @@
   pointer-events: none;
 }
 
-.select__panel .select__search,
-:host-context(.field--invalid) .select__panel .select__search {
+.select__panel .select__search {
   min-height: 2.35rem;
   padding: 0.45rem 0.75rem 0.45rem 2.1rem;
   border: 1px solid var(--color-border);
@@ -122,8 +121,7 @@
   font-size: 0.92rem;
 }
 
-.select__panel .select__search:focus,
-:host-context(.field--invalid) .select__panel .select__search:focus {
+.select__panel .select__search:focus {
   border-color: #cfcfcf;
   background: #fff;
   box-shadow: 0 0 0 3px rgba(94, 196, 160, 0.18);

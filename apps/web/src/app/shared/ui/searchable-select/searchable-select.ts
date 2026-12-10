@@ -491,7 +491,7 @@ export class SearchableSelect<T = unknown>
   private tratarTab(event: KeyboardEvent): void {
     const focaveis = this.focaveisPainel();
     if (!focaveis.length) {
-      this.fechar(false);
+      this.fechar(true);
       return;
     }
     const alvo =
@@ -499,12 +499,17 @@ export class SearchableSelect<T = unknown>
       (document.activeElement as HTMLElement | null);
     const indice = alvo ? focaveis.indexOf(alvo) : -1;
     if (indice === -1) {
-      this.fechar(false);
+      this.fechar(true);
       return;
     }
     const proximo = event.shiftKey ? indice - 1 : indice + 1;
-    if (proximo < 0 || proximo >= focaveis.length) {
-      this.fechar(false);
+    if (proximo < 0) {
+      event.preventDefault();
+      this.fechar(true);
+      return;
+    }
+    if (proximo >= focaveis.length) {
+      this.fechar(true);
     }
   }
 
