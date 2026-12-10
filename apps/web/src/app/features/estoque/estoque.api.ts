@@ -6,6 +6,11 @@ import {
   PaginacaoMetaDto,
   aplicarParamsPaginacao,
 } from '../../shared/ui/pagination/paginacao-api';
+import {
+  SeletorQuery,
+  SeletorRespostaDto,
+  aplicarParamsSeletor,
+} from '../../shared/ui/searchable-select/seletor-api';
 
 export interface LoteEstoqueDto {
   lote: string | null;
@@ -89,9 +94,13 @@ export class EstoqueApi {
     return this.http.get<EstoqueListaDto>(apiUrl('/estoque'), { params });
   }
 
-  listarOpcoesProdutos(): Observable<OpcaoProdutoEstoqueDto[]> {
-    return this.http.get<OpcaoProdutoEstoqueDto[]>(
+  listarOpcoesProdutos(
+    opts: SeletorQuery = {},
+  ): Observable<SeletorRespostaDto<OpcaoProdutoEstoqueDto>> {
+    const params = aplicarParamsSeletor(new HttpParams(), opts);
+    return this.http.get<SeletorRespostaDto<OpcaoProdutoEstoqueDto>>(
       apiUrl('/estoque/produtos-opcoes'),
+      { params },
     );
   }
 

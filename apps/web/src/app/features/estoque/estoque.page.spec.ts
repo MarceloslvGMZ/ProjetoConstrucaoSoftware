@@ -1,6 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ComponentFixture,
+  TestBed,
+  fakeAsync,
+  tick,
+} from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
+import {
+  SELETOR_LIMITE_PADRAO,
+  SeletorRespostaDto,
+} from '../../shared/ui/searchable-select/seletor-api';
 import { ProdutoDto, ProdutosApi } from '../produtos/produtos.api';
 import {
   EstoqueApi,
@@ -154,15 +163,19 @@ describe('EstoquePage', () => {
 
     estoqueApiSpy.listar.and.returnValue(of(criarListaEstoque([criarSaldo()])));
     estoqueApiSpy.listarOpcoesProdutos.and.returnValue(
-      of([
-        criarOpcaoProduto({ produtoId: 'prod-1', nome: 'Régua PVC Branco' }),
-        criarOpcaoProduto({
-          produtoId: 'prod-pag-2',
-          codigo: 'CAN-02',
-          nome: 'Cantoneira Página 2',
-          quantidadeAtual: 12,
-        }),
-      ]),
+      of({
+        itens: [
+          criarOpcaoProduto({ produtoId: 'prod-1', nome: 'Régua PVC Branco' }),
+          criarOpcaoProduto({
+            produtoId: 'prod-pag-2',
+            codigo: 'CAN-02',
+            nome: 'Cantoneira Página 2',
+            quantidadeAtual: 12,
+          }),
+        ],
+        total: 2,
+        limit: SELETOR_LIMITE_PADRAO,
+      } satisfies SeletorRespostaDto<OpcaoProdutoEstoqueDto>),
     );
     estoqueApiSpy.buscarSaldo.and.returnValue(of(criarSaldo()));
     estoqueApiSpy.movimentacoes.and.returnValue(
@@ -171,7 +184,13 @@ describe('EstoquePage', () => {
     estoqueApiSpy.entrada.and.returnValue(of(criarMovimentacao({ tipo: 'Entrada' })));
     estoqueApiSpy.saida.and.returnValue(of(criarMovimentacao({ tipo: 'Saida' })));
     estoqueApiSpy.ajuste.and.returnValue(of(criarMovimentacao({ tipo: 'Ajuste' })));
-    produtosApiSpy.listarAtivos.and.returnValue(of([criarProdutoAtivo()]));
+    produtosApiSpy.listarAtivos.and.returnValue(
+      of({
+        itens: [criarProdutoAtivo()],
+        total: 1,
+        limit: SELETOR_LIMITE_PADRAO,
+      } satisfies SeletorRespostaDto<ProdutoDto>),
+    );
 
     await TestBed.configureTestingModule({
       imports: [EstoquePage],
@@ -185,34 +204,265 @@ describe('EstoquePage', () => {
     component = fixture.componentInstance;
   });
 
-  it('deve carregar paginacao inicial, listarOpcoesProdutos e usar opcoesProdutos nos seletores de Saida, Ajuste e Historico', () => {
+  it('ngOnInit deve carregar paginacao inicial sem chamar listarAtivos nem listarOpcoesProdutos antecipadamente', () => {
     fixture.detectChanges();
 
     expect(estoqueApiSpy.listar).toHaveBeenCalledWith(
       jasmine.objectContaining({ page: 1, limit: 10 }),
     );
-    expect(estoqueApiSpy.listarOpcoesProdutos).toHaveBeenCalledTimes(1);
-    expect(component.opcoesProdutos().length).toBe(2);
+    expect(produtosApiSpy.listarAtivos).not.toHaveBeenCalled();
+    expect(estoqueApiSpy.listarOpcoesProdutos).not.toHaveBeenCalled();
 
     const textoTabela = fixture.nativeElement.textContent as string;
     expect(textoTabela).toContain('mín. 30 barra');
     expect(textoTabela).toContain('Lote A: 20 barra');
     expect(textoTabela).toContain('Sem lote: 5 barra');
+  });
 
+  it('deve carregar opcoes sob demanda ao abrir o seletor de produto nos 4 modais preservando sufixo Inativo e filtrando por termo', fakeAsync(() => {
+    estoqueApiSpy.listarOpcoesProdutos.and.returnValue(
+      of({
+        itens: [
+          criarOpcaoProduto({ produtoId: 'prod-1', nome: 'Régua PVC Branco' }),
+          criarOpcaoProduto({
+            produtoId: 'prod-inativo',
+            codigo: 'INA-99',
+            nome: 'Perfil Antigo',
+            situacao: 'Inativo',
+          }),
+        ],
+        total: 2,
+        limit: SELETOR_LIMITE_PADRAO,
+      }),
+    );
+
+    fixture.detectChanges();
+
+    // Entrada -> #ent-prod chama produtosApi.listarAtivos
+    component.abrir('entrada');
+    fixture.detectChanges();
+    expect(produtosApiSpy.listarAtivos).not.toHaveBeenCalled();
+
+    const entTrigger = fixture.nativeElement.querySelector(
+      '#ent-prod',
+    ) as HTMLButtonElement;
+    entTrigger.click();
+    fixture.detectChanges();
+
+    expect(produtosApiSpy.listarAtivos).toHaveBeenCalledWith({
+      busca: '',
+      limit: SELETOR_LIMITE_PADRAO,
+    });
+    const entOpcoes = Array.from(
+      fixture.nativeElement.querySelectorAll('[role="listbox"] [role="option"]'),
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+    expect(entOpcoes).toContain('Régua PVC Branco (PVC-200)');
+
+    const entBusca = fixture.nativeElement.querySelector(
+      '.select__panel input',
+    ) as HTMLInputElement;
+    entBusca.value = 'PVC';
+    entBusca.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    tick(250);
+    fixture.detectChanges();
+    expect(produtosApiSpy.listarAtivos).toHaveBeenCalledWith({
+      busca: 'PVC',
+      limit: SELETOR_LIMITE_PADRAO,
+    });
+
+    // Saída -> #sai-prod chama estoqueApi.listarOpcoesProdutos com · Inativo
     component.abrir('saida');
     fixture.detectChanges();
-    const saidaSelect = fixture.nativeElement.querySelector('#sai-prod') as HTMLSelectElement;
-    expect(saidaSelect.textContent).toContain('Cantoneira Página 2');
+    const saiTrigger = fixture.nativeElement.querySelector(
+      '#sai-prod',
+    ) as HTMLButtonElement;
+    saiTrigger.click();
+    fixture.detectChanges();
 
+    expect(estoqueApiSpy.listarOpcoesProdutos).toHaveBeenCalledWith({
+      busca: '',
+      limit: SELETOR_LIMITE_PADRAO,
+    });
+    const saiOpcoes = Array.from(
+      fixture.nativeElement.querySelectorAll('[role="listbox"] [role="option"]'),
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+    expect(saiOpcoes).toContain('Perfil Antigo (INA-99) · Inativo');
+
+    // Ajuste -> #aj-prod chama estoqueApi.listarOpcoesProdutos
+    estoqueApiSpy.listarOpcoesProdutos.calls.reset();
     component.abrir('ajuste');
     fixture.detectChanges();
-    const ajusteSelect = fixture.nativeElement.querySelector('#aj-prod') as HTMLSelectElement;
-    expect(ajusteSelect.textContent).toContain('Cantoneira Página 2');
+    const ajTrigger = fixture.nativeElement.querySelector(
+      '#aj-prod',
+    ) as HTMLButtonElement;
+    ajTrigger.click();
+    fixture.detectChanges();
 
+    expect(estoqueApiSpy.listarOpcoesProdutos).toHaveBeenCalledWith({
+      busca: '',
+      limit: SELETOR_LIMITE_PADRAO,
+    });
+
+    // Histórico -> #hi-prod chama estoqueApi.listarOpcoesProdutos
+    estoqueApiSpy.listarOpcoesProdutos.calls.reset();
     component.abrir('historico');
     fixture.detectChanges();
-    const histSelect = fixture.nativeElement.querySelector('#hi-prod') as HTMLSelectElement;
-    expect(histSelect.textContent).toContain('Cantoneira Página 2');
+    const hiTrigger = fixture.nativeElement.querySelector(
+      '#hi-prod',
+    ) as HTMLButtonElement;
+    hiTrigger.click();
+    fixture.detectChanges();
+
+    expect(estoqueApiSpy.listarOpcoesProdutos).toHaveBeenCalledWith({
+      busca: '',
+      limit: SELETOR_LIMITE_PADRAO,
+    });
+  }));
+
+  it('deve exibir produto pre-selecionado no trigger fechado ao abrir Historico por linha ou Ajustar de movimentacao mesmo fora dos 20 primeiros', () => {
+    fixture.detectChanges();
+
+    const itemForaDos20 = criarSaldo({
+      produtoId: 'prod-fora-20',
+      codigo: 'FORA-20',
+      nome: 'Produto Página Distante',
+      situacao: 'Inativo',
+    });
+    component.abrir('historico', itemForaDos20);
+    fixture.detectChanges();
+
+    expect(component.produtoSelecionadoOpcao()).toEqual({
+      value: 'prod-fora-20',
+      label: 'Produto Página Distante (FORA-20) · Inativo',
+    });
+    const hiTrigger = fixture.nativeElement.querySelector(
+      '#hi-prod',
+    ) as HTMLButtonElement;
+    expect(hiTrigger.textContent?.trim()).toBe(
+      'Produto Página Distante (FORA-20) · Inativo',
+    );
+    expect(estoqueApiSpy.listarOpcoesProdutos).not.toHaveBeenCalled();
+
+    const movForaDos20 = criarMovimentacao({
+      id: 'mov-distante',
+      produtoId: 'prod-99',
+      produtoCodigo: 'COD-99',
+      produtoNome: 'Produto da Movimentação',
+    });
+    component.ajustarDeHistorico(movForaDos20);
+    fixture.detectChanges();
+
+    expect(component.produtoSelecionadoOpcao()).toEqual({
+      value: 'prod-99',
+      label: 'Produto da Movimentação (COD-99)',
+    });
+    const ajTrigger = fixture.nativeElement.querySelector(
+      '#aj-prod',
+    ) as HTMLButtonElement;
+    expect(ajTrigger.textContent?.trim()).toBe('Produto da Movimentação (COD-99)');
+    expect(estoqueApiSpy.listarOpcoesProdutos).not.toHaveBeenCalled();
+  });
+
+  it('no Historico, limpar selecao no app-searchable-select deve voltar produtoId para vazio', () => {
+    fixture.detectChanges();
+    component.abrir('historico', criarSaldo({ produtoId: 'prod-1' }));
+    fixture.detectChanges();
+
+    expect(component.histFiltro.controls.produtoId.value).toBe('prod-1');
+
+    const hiTrigger = fixture.nativeElement.querySelector(
+      '#hi-prod',
+    ) as HTMLButtonElement;
+    hiTrigger.click();
+    fixture.detectChanges();
+
+    const opcaoTodos = fixture.nativeElement.querySelector(
+      '.select__option--clear',
+    ) as HTMLButtonElement;
+    expect(opcaoTodos).toBeTruthy();
+    expect(opcaoTodos.textContent?.trim()).toBe('Todos');
+
+    opcaoTodos.click();
+    fixture.detectChanges();
+
+    expect(component.histFiltro.controls.produtoId.value).toBe('');
+    expect(hiTrigger.textContent?.trim()).toBe('Todos');
+  });
+
+  it('deve manter selects de lote funcionando quando produto e selecionado via app-searchable-select na Saida e no Ajuste', () => {
+    estoqueApiSpy.buscarSaldo.and.returnValue(
+      of(
+        criarSaldo({
+          produtoId: 'prod-pag-2',
+          unidadeMedida: 'm2',
+          lotes: [
+            {
+              lote: 'LOTE-X',
+              quantidadeAtual: 12,
+              atualizadoEm: '2026-12-01T00:00:00.000Z',
+            },
+            {
+              lote: 'LOTE-Y',
+              quantidadeAtual: 8,
+              atualizadoEm: '2026-12-01T00:00:00.000Z',
+            },
+          ],
+        }),
+      ),
+    );
+
+    fixture.detectChanges();
+    component.abrir('saida');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#sai-prod') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const opcoesSaida = Array.from(
+      fixture.nativeElement.querySelectorAll('[role="listbox"] [role="option"]'),
+    ) as HTMLButtonElement[];
+    const optCantoneira = opcoesSaida.find((o) =>
+      o.textContent?.includes('Cantoneira Página 2'),
+    );
+    expect(optCantoneira).toBeTruthy();
+    optCantoneira!.click();
+    fixture.detectChanges();
+
+    expect(component.formSaida.controls.produtoId.value).toBe('prod-pag-2');
+    expect(estoqueApiSpy.buscarSaldo).toHaveBeenCalledWith('prod-pag-2');
+    const selectLoteSaida = fixture.nativeElement.querySelector(
+      '#sai-lote',
+    ) as HTMLSelectElement;
+    expect(selectLoteSaida).toBeTruthy();
+    expect(selectLoteSaida.textContent).toContain('LOTE-X — 12 m2');
+    expect(selectLoteSaida.textContent).toContain('LOTE-Y — 8 m2');
+
+    estoqueApiSpy.buscarSaldo.calls.reset();
+    component.abrir('ajuste');
+    component.formAjuste.controls.tipoAjuste.setValue('Reduzir');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#aj-prod') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const opcoesAjuste = Array.from(
+      fixture.nativeElement.querySelectorAll('[role="listbox"] [role="option"]'),
+    ) as HTMLButtonElement[];
+    const optAjuste = opcoesAjuste.find((o) =>
+      o.textContent?.includes('Cantoneira Página 2'),
+    );
+    expect(optAjuste).toBeTruthy();
+    optAjuste!.click();
+    fixture.detectChanges();
+
+    expect(component.formAjuste.controls.produtoId.value).toBe('prod-pag-2');
+    expect(estoqueApiSpy.buscarSaldo).toHaveBeenCalledWith('prod-pag-2');
+    const selectLoteAjuste = fixture.nativeElement.querySelector(
+      '#aj-lote',
+    ) as HTMLSelectElement;
+    expect(selectLoteAjuste).toBeTruthy();
+    expect(selectLoteAjuste.textContent).toContain('LOTE-X — 12 m2');
   });
 
   it('deve resetar pagina para 1 ao chamar filtrarBaixo, buscar e limparFiltros estando na pagina 2', () => {
@@ -298,7 +548,7 @@ describe('EstoquePage', () => {
     ]);
   });
 
-  it('deve enviar lote na Entrada quando informado e undefined quando vazio, recarregando opcoes', () => {
+  it('deve enviar lote na Entrada quando informado e undefined quando vazio', () => {
     fixture.detectChanges();
     component.abrir('entrada');
     component.formEntrada.patchValue({
@@ -316,7 +566,7 @@ describe('EstoquePage', () => {
         quantidade: 10,
       }),
     );
-    expect(estoqueApiSpy.listarOpcoesProdutos).toHaveBeenCalledTimes(2);
+    expect(estoqueApiSpy.listarOpcoesProdutos).not.toHaveBeenCalled();
 
     component.abrir('entrada');
     component.formEntrada.patchValue({
@@ -389,7 +639,7 @@ describe('EstoquePage', () => {
         quantidade: 8,
       }),
     );
-    expect(estoqueApiSpy.listarOpcoesProdutos).toHaveBeenCalledTimes(2);
+    expect(estoqueApiSpy.listarOpcoesProdutos).not.toHaveBeenCalled();
   });
 
   it('deve auto-selecionar o unico lote disponivel na Saida (nomeado ou Sem lote)', () => {
@@ -789,7 +1039,7 @@ describe('EstoquePage', () => {
     expect(component.erroForm()).toBeNull();
   });
 
-  it('deve preencher erro quando listarOpcoesProdutos falhar e tentar recarregar ao abrir modal com opcoes vazias', () => {
+  it('deve exibir erro no app-searchable-select quando listarOpcoesProdutos falhar e permitir tentar novamente', () => {
     estoqueApiSpy.listarOpcoesProdutos.and.returnValue(
       throwError(
         () =>
@@ -801,16 +1051,35 @@ describe('EstoquePage', () => {
     );
 
     fixture.detectChanges();
+    component.abrir('saida');
+    fixture.detectChanges();
 
-    expect(component.erro()).toBe('Falha ao carregar opções de produtos');
-    expect(component.opcoesProdutos()).toEqual([]);
+    (fixture.nativeElement.querySelector('#sai-prod') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const erroEl = fixture.nativeElement.querySelector('.select__error');
+    expect(erroEl).toBeTruthy();
+    expect(erroEl.textContent).toContain('Não foi possível carregar as opções.');
 
     estoqueApiSpy.listarOpcoesProdutos.and.returnValue(
-      of([criarOpcaoProduto({ produtoId: 'prod-1', nome: 'Régua PVC Branco' })]),
+      of({
+        itens: [criarOpcaoProduto({ produtoId: 'prod-1', nome: 'Régua PVC Branco' })],
+        total: 1,
+        limit: SELETOR_LIMITE_PADRAO,
+      }),
     );
-    component.abrir('saida');
+    const retryBtn = fixture.nativeElement.querySelector(
+      '.select__retry',
+    ) as HTMLButtonElement;
+    retryBtn.click();
+    fixture.detectChanges();
+
     expect(estoqueApiSpy.listarOpcoesProdutos).toHaveBeenCalledTimes(2);
-    expect(component.opcoesProdutos().length).toBe(1);
+    const opcoes = fixture.nativeElement.querySelectorAll(
+      '[role="listbox"] [role="option"]',
+    );
+    expect(opcoes.length).toBe(1);
+    expect(opcoes[0].textContent).toContain('Régua PVC Branco (PVC-200)');
   });
 
   it('deve preservar selecao Sem lote ao alternar Acrescentar para Reduzir apos ajustarDeHistorico', () => {
